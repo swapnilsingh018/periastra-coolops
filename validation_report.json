@@ -1,0 +1,123 @@
+{
+  "summary": {
+    "schema": "periastra.coolops.validation.v2",
+    "wall_seconds": 0.634,
+    "pillars_passed": 10,
+    "pillars_total": 10,
+    "all_passed": true
+  },
+  "pillars": [
+    {
+      "pillar": "01_ashrae_pg25_water_thermophysics",
+      "passed": true,
+      "metrics": {
+        "max_rho_rel_err_pct": 0.027,
+        "max_cp_rel_err_pct": 0.033,
+        "max_mu_rel_err_pct": 0.241,
+        "max_k_rel_err_pct": 0.923
+      }
+    },
+    {
+      "pillar": "02_ashrae_psychrometric_dew_point",
+      "passed": true,
+      "metrics": {
+        "max_dew_point_err_c": 0.0347
+      }
+    },
+    {
+      "pillar": "03_gnielinski_haaland_ahri_correlations",
+      "passed": true,
+      "metrics": {
+        "nu_laminar": 4.36,
+        "nu_re10k_pr6": 77.19,
+        "haaland_f_re10k": 0.0329,
+        "ahri_cop_55pct_plr": 8.2,
+        "ahri_cop_100pct_plr": 7.686
+      }
+    },
+    {
+      "pillar": "04_nvidia_gb200_ocp_pg25_spec_envelope",
+      "passed": true,
+      "metrics": {
+        "p_it_kw": 122.2032,
+        "delta_t_pg25_c": 13.705,
+        "t_j_c": 70.381,
+        "t_hbm_c": 73.126,
+        "dp_kpa": 160.66,
+        "reynolds": 5704.0
+      }
+    },
+    {
+      "pillar": "05_first_and_second_law_conservation",
+      "passed": true,
+      "metrics": {
+        "max_first_law_err": 3.936810765276639e-16,
+        "min_entropy_gen_w_k": 8.74,
+        "cases_verified": 24
+      }
+    },
+    {
+      "pillar": "06_rk2_transient_convergence_and_closure",
+      "passed": true,
+      "metrics": {
+        "peak_err_n30_c": 0.112,
+        "peak_err_n60_c": 0.038,
+        "peak_err_n120_c": 0.011,
+        "max_integral_energy_err": 6.673820308243809e-16
+      }
+    },
+    {
+      "pillar": "07_bellman_24h_mpc_peak_shaving_and_slew",
+      "passed": true,
+      "metrics": {
+        "mpc_vs_myopic_savings_usd_rack_day": 3.012,
+        "peak_shaved_kw_per_rack": 0.758,
+        "max_slew_c_per_hr": 2.0,
+        "n1_fail_hours": 0
+      }
+    },
+    {
+      "pillar": "08_telemetry_system_id_and_shadow_replay",
+      "passed": true,
+      "metrics": {
+        "true_fouling": 0.28,
+        "identified_fouling": 0.2812,
+        "fouling_abs_err": 0.0012,
+        "true_r_cond_delta": 0.0022,
+        "identified_r_cond_delta": 0.002211,
+        "rmse_t_j_c": 0.1713,
+        "shadow_ann_power_savings_usd_400racks": 2893257.0
+      }
+    },
+    {
+      "pillar": "09_heterogeneous_fleet_straggler_prevention",
+      "passed": true,
+      "metrics": {
+        "uniform_cluster_mfu_pct": 44.09,
+        "coolops_cluster_mfu_pct": 100.0,
+        "uniform_straggler_loss_usd_hr": 21274.73,
+        "coolops_straggler_loss_usd_hr": 0.0,
+        "coolops_unsafe_cdus": 0
+      }
+    },
+    {
+      "pillar": "10_redfish_safety_supervisor_and_chained_ledger",
+      "passed": true,
+      "metrics": {
+        "slew_clamp_enforced": true,
+        "stale_sensor_failsafe": true,
+        "nan_telemetry_failsafe": true,
+        "chain_verified_before_tamper": true,
+        "tamper_caught_at_entry": 0
+      }
+    }
+  ],
+  "certificate": {
+    "schema": "periastra.coolops.validation.v2",
+    "wall_seconds": 0.634,
+    "pillars_passed": 10,
+    "pillars_total": 10,
+    "all_passed": true,
+    "sha256": "92c3425e2e3c7eadb23eb7cc8765ef38334f7edb3a2ffc4e6a224cf906253682"
+  }
+}

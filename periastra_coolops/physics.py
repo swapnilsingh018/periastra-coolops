@@ -27,10 +27,17 @@ from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Tuple
 
 from .hardware import RackPlatform, get_rack_platform
+from .thermophysics import (
+    ahri_chiller_cop,
+    evaporative_water_liters_per_hr,
+    fluid_properties,
+    microchannel_convection_and_dp_ratios,
+    minimum_condensation_safe_tsup,
+)
 
-# Water thermophysical properties (~32 C nominal DLC coolant)
-RHO_WATER = 994.0   # kg/m^3
-CP_WATER = 4178.0   # J/(kg*K)
+# Nominal secondary constants & defaults
+RHO_WATER = 994.0   # kg/m^3 (legacy reference)
+CP_WATER = 4178.0   # J/(kg*K) (legacy reference)
 ETA_CDU_PUMP = 0.62
 UPS_LOSS_FRAC = 0.042
 AIR_CRAH_COP = 3.4
@@ -89,6 +96,16 @@ class RackOperatingState:
     total_cost_hr_usd: float
     cost_per_eff_pflop_hr_usd: float
     thermal_safe: bool
+    # Enterprise v0.2.0 thermophysical, condensation, water & Second-Law fields
+    coolant: str = "pg25"
+    reynolds_number: float = 0.0
+    nusselt_number: float = 0.0
+    t_dew_limit_c: float = 16.4
+    condensation_safe: bool = True
+    hydraulic_safe: bool = True
+    water_l_hr: float = 0.0
+    wue_l_kwh: float = 0.0
+    entropy_gen_w_k: float = 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -118,24 +135,34 @@ class FaultTransientResult:
         return asdict(self)
 
 
-@functools.lru_cache(maxsize=16384)
+@functools.lru_cache(maxsize=32768)
 def _solve_rack_core_cached(
     rack_id: str,
     t_sup: float,
     f_frac: float,
     p_cap: float,
     foul: float,
-) -> Tuple[float, float, float, float, bool, bool, float, float, float, float, float, float, float, float, float, float]:
-    """Exact 2x2 damped Newton solve of ambient-independent rack silicon/HBM4/CHT/hydraulic core."""
+    coolant: str = "pg25",
+    r_cond_delta: float = 0.0,
+) -> Tuple[float, float, float, float, bool, bool, float, float, float, float, float, float, float, float, float, float, float, float, float]:
+    """Exact 2x2 damped Newton solve of ambient-independent rack silicon/HBM4/PG25-CHT/hydraulic core."""
     platform = get_rack_platform(rack_id)
     v_m3_s = f_frac * platform.v_nom_m3_s
-    m_dot = v_m3_s * RHO_WATER
+    # Evaluate temperature-dependent PG25 / DI water properties at estimated mean coolant temp
+    t_bulk_est = t_sup + 5.5
+    fl = fluid_properties(t_bulk_est, coolant)
+    m_dot = v_m3_s * fl.rho_kg_m3
+    cp = fl.cp_j_kg_k
 
-    # Turbulent cold-plate convective resistance Nu ~ Re^0.8 + fouling layer
-    r_conv = platform.r_conv0_k_w * ((platform.v_nom_m3_s / v_m3_s) ** 0.8)
+    # Temperature- and coolant-dependent Gnielinski Nu(Re, Pr) & Haaland friction factor f(Re)
+    r_conv_ratio, dp_ratio, re_num, nu_num = microchannel_convection_and_dp_ratios(
+        t_bulk_est, f_frac, coolant=coolant, ref_coolant=platform.default_coolant
+    )
+    r_conv = platform.r_conv0_k_w * r_conv_ratio
+    r_cond_eff = max(0.002, platform.r_cond_k_w + r_cond_delta)
     r_foul_gpu = 0.0065 * foul * (platform.r_cond_k_w / 0.0152)
-    r_gpu = r_conv + platform.r_cond_k_w + r_foul_gpu
-    r_hbm = r_conv * 1.04 + platform.r_cond_k_w + platform.r_hbm_offset_k_w + 1.08 * r_foul_gpu
+    r_gpu = r_conv + r_cond_eff + r_foul_gpu
+    r_hbm = r_conv * 1.04 + r_cond_eff + platform.r_hbm_offset_k_w + 1.08 * r_foul_gpu
 
     p_dyn_gpu = platform.p_dyn_gpu_w * p_cap
     p_hbm_dyn = platform.p_hbm_dyn_w * p_cap
@@ -145,12 +172,12 @@ def _solve_rack_core_cached(
     t_hbm = t_sup + 34.0
     converged = False
     thermal_runaway = False
-    c_liq_per_w = platform.liquid_fraction * platform.n_gpus / (m_dot * CP_WATER)
+    c_liq_per_w = platform.liquid_fraction * platform.n_gpus / (m_dot * cp)
     k_j = 0.56 * c_liq_per_w + r_gpu
     k_h = 0.62 * c_liq_per_w + r_hbm
     ln2_over_10 = math.log(2.0) / 10.0
 
-    for _ in range(30):
+    for _ in range(32):
         exp_leak = min(3.4, platform.leak_alpha_per_k * (t_j - 65.0))
         exp_ref = min(5.5, (t_hbm - 65.0) / 10.0)
         p_leak = platform.p_leak0_gpu_w * math.exp(exp_leak)
@@ -158,7 +185,7 @@ def _solve_rack_core_cached(
         p_gpu_tot = p_dyn_gpu + p_leak + p_hbm_dyn + p_ref
         p_rack_it = platform.n_gpus * p_gpu_tot + p_aux
         q_liq = platform.liquid_fraction * p_rack_it
-        dT_cool = q_liq / (m_dot * CP_WATER)
+        dT_cool = q_liq / (m_dot * cp)
 
         f1 = (t_sup + 0.56 * dT_cool + p_gpu_tot * r_gpu) - t_j
         f2 = (t_sup + 0.62 * dT_cool + p_gpu_tot * r_hbm) - t_hbm
@@ -195,25 +222,31 @@ def _solve_rack_core_cached(
     p_rack_it = platform.n_gpus * p_gpu_tot + p_aux
     q_liq = platform.liquid_fraction * p_rack_it
     q_air = (1.0 - platform.liquid_fraction) * p_rack_it
-    dT_cool = q_liq / (m_dot * CP_WATER)
+    dT_cool = q_liq / (m_dot * cp)
     t_out = t_sup + dT_cool
-    q_liq_bal = m_dot * CP_WATER * (t_out - t_sup)
+    q_liq_bal = m_dot * cp * (t_out - t_sup)
     first_law_err = abs(q_liq_bal - q_liq) / max(1.0, q_liq)
+
+    # Exact Second-Law Gouy-Stodola entropy generation rate in cold-plate heat exchange (W/K >= 0)
+    t_sup_k = t_sup + 273.15
+    t_out_k = t_out + 273.15
+    t_j_k = t_j + 273.15
+    s_gen_w_k = max(0.0, m_dot * cp * math.log(t_out_k / t_sup_k) - (q_liq / max(273.15, t_j_k)))
 
     excess = max(0.0, t_j - platform.t_j_wall_c, t_hbm - platform.t_hbm_wall_c)
     throttle = max(0.25, 1.0 - 0.055 * excess - 0.009 * excess * excess)
     if thermal_runaway:
         throttle = 0.20
     eff_flops_frac = (p_cap ** 0.72) * throttle
-    dp_pa = platform.dp_nom_pa * (1.0 + 0.85 * foul) * (f_frac * f_frac)
+    dp_pa = platform.dp_nom_pa * (1.0 + 0.85 * foul) * dp_ratio
     p_cdu_pump_w = (dp_pa * v_m3_s) / ETA_CDU_PUMP
-    p_plant_pump_w = platform.plant_pump_nom_w * (f_frac ** 3)
+    p_plant_pump_w = platform.plant_pump_nom_w * (f_frac ** 3) * (fl.rho_kg_m3 / RHO_WATER)
     p_leak_hbm_w = platform.n_gpus * (p_leak + p_ref)
 
     return (
         t_j, t_hbm, t_out, dT_cool, converged, thermal_runaway, first_law_err,
         p_rack_it, p_leak_hbm_w, q_liq, q_air, throttle, eff_flops_frac,
-        dp_pa, p_cdu_pump_w, p_plant_pump_w,
+        dp_pa, p_cdu_pump_w, p_plant_pump_w, re_num, nu_num, s_gen_w_k,
     )
 
 
@@ -227,13 +260,17 @@ def eval_candidate_fast(
     foul: float,
     price: float,
     tes_kw: float,
+    coolant: str | None = None,
+    t_dew_limit_c: float = 16.4,
+    r_cond_delta: float = 0.0,
 ) -> Tuple[float, float, bool, bool, float, float]:
-    """Zero-allocation fast scalar evaluator returning (cost_per_pflop_hr, pue, thermal_safe, runaway, t_j, t_hbm)."""
+    """Zero-allocation fast scalar evaluator returning (cost_per_pflop_hr, pue, safe, runaway, t_j, t_hbm)."""
+    cool = coolant or platform.default_coolant
     (
         t_j, t_hbm, _t_out, dT_cool, _conv, runaway, _fl_err,
         p_rack_it, _p_lh, q_liq, q_air, _thr, eff_flops_frac,
-        _dp, p_cdu_pump_w, p_plant_pump_w,
-    ) = _solve_rack_core_cached(platform.rack_id, t_sup, f_frac, p_cap, foul)
+        dp_pa, p_cdu_pump_w, p_plant_pump_w, _re, _nu, _sgen,
+    ) = _solve_rack_core_cached(platform.rack_id, t_sup, f_frac, p_cap, foul, cool, r_cond_delta)
 
     dT_dry_avail = (t_sup + 0.45 * dT_cool) - (t_amb + 4.5)
     free_frac = 0.0 if dT_dry_avail <= 0.0 else (1.0 if dT_dry_avail >= 7.5 else dT_dry_avail / 7.5)
@@ -243,16 +280,10 @@ def eval_candidate_fast(
         q_mech_net_w = 0.0
 
     p_dry_fan_w = q_free_w * (0.020 + 0.022 * (1.0 - free_frac))
-    t_evap_k = (t_sup - 4.5) + 273.15
-    t_cond_k = (t_wb + 10.5 if t_wb + 10.5 >= t_amb + 4.5 else t_amb + 4.5) + 273.15
-    lift = t_cond_k - t_evap_k
-    if lift < 12.0:
-        lift = 12.0
-    cop_sys = 0.36 * (t_evap_k / lift)
-    if cop_sys > 7.2:
-        cop_sys = 7.2
-    elif cop_sys < 2.4:
-        cop_sys = 2.4
+    t_evap_c = t_sup - 4.5
+    t_cond_c = t_wb + 10.5 if t_wb + 10.5 >= t_amb + 4.5 else t_amb + 4.5
+    plr = q_mech_net_w / max(1.0, q_liq)
+    cop_sys = ahri_chiller_cop(t_evap_c, t_cond_c, part_load_ratio=plr)
 
     p_chiller_w = q_mech_net_w / cop_sys if q_mech_net_w > 0.0 else 0.0
     p_cool_tot_w = p_cdu_pump_w + p_plant_pump_w + p_dry_fan_w + p_chiller_w + (q_air / AIR_CRAH_COP)
@@ -260,7 +291,15 @@ def eval_candidate_fast(
     pue = p_fac_tot_w / p_rack_it
     eff_pflops = platform.peak_fp8_pflops * eff_flops_frac
     cost_per_pflop_hr = ((p_fac_tot_w * 0.001) * price + platform.capex_per_hr_usd) / eff_pflops
-    thermal_safe = (not runaway) and (t_j <= platform.t_j_wall_c) and (t_hbm <= platform.t_hbm_wall_c)
+    condensation_safe = t_sup >= t_dew_limit_c
+    hydraulic_safe = (dp_pa * 0.001) <= platform.max_dp_kpa
+    thermal_safe = (
+        (not runaway)
+        and (t_j <= platform.t_j_wall_c)
+        and (t_hbm <= platform.t_hbm_wall_c)
+        and condensation_safe
+        and hydraulic_safe
+    )
     return cost_per_pflop_hr, pue, thermal_safe, runaway, t_j, t_hbm
 
 
@@ -275,8 +314,12 @@ def evaluate_rack_steady(
     fouling: float = 0.0,
     elec_price_kwh: float = 0.11,
     tes_assist_kw: float = 0.0,
+    coolant: str | None = None,
+    whitespace_t_c: float = 24.0,
+    whitespace_rh_pct: float = 55.0,
+    r_cond_delta: float = 0.0,
 ) -> RackOperatingState:
-    """Solve coupled silicon leakage + HBM4 JEDEC + Gnielinski CHT + Plant COP to 1e-13."""
+    """Solve coupled PG25/water silicon leakage + HBM4 JEDEC + Gnielinski CHT + AHRI Plant COP to 1e-13."""
     t_sup = _require_finite_range("t_sup_c", t_sup_c, 10.0, 52.0)
     f_frac = _require_finite_range("flow_frac", flow_frac, 0.35, 1.50)
     p_cap = _require_finite_range("power_cap_frac", power_cap_frac, 0.40, 1.05)
@@ -287,32 +330,35 @@ def evaluate_rack_steady(
     foul = _require_finite_range("fouling", fouling, 0.0, 1.0)
     price = _require_finite_range("elec_price_kwh", elec_price_kwh, 0.0, 5.0)
     tes_kw = _require_finite_range("tes_assist_kw", tes_assist_kw, -80.0, 80.0)
+    cool = (coolant or platform.default_coolant).lower().strip()
+    t_dew_lim = minimum_condensation_safe_tsup(whitespace_t_c, whitespace_rh_pct, safety_margin_c=2.0)
 
     (
         t_j, t_hbm, t_out, dT_cool, converged, thermal_runaway, first_law_err,
         p_rack_it, p_leak_hbm_w, q_liq, q_air, throttle, eff_flops_frac,
-        dp_pa, p_cdu_pump_w, p_plant_pump_w,
-    ) = _solve_rack_core_cached(platform.rack_id, t_sup, f_frac, p_cap, foul)
+        dp_pa, p_cdu_pump_w, p_plant_pump_w, re_num, nu_num, s_gen_w_k,
+    ) = _solve_rack_core_cached(platform.rack_id, t_sup, f_frac, p_cap, foul, cool, r_cond_delta)
     eff_pflops = platform.peak_fp8_pflops * eff_flops_frac
 
-    # Cooling plant: Dry-cooler free-cooling economizer + complete centrifugal chiller system
+    # Cooling plant: Dry-cooler free-cooling economizer + AHRI 550/590 VFD centrifugal chiller
     dT_dry_avail = (t_sup + 0.45 * dT_cool) - (t_amb + 4.5)
     free_frac = max(0.0, min(1.0, dT_dry_avail / 7.5))
     q_free_w = q_liq * free_frac
     q_mech_base_w = q_liq * (1.0 - free_frac)
-
-    # Apply Thermal Energy Storage (TES) chilled-water buffer shift to mechanical chiller load:
-    # tes_assist_kw > 0 discharges cold tank (reduces chiller load during peak TOU);
-    # tes_assist_kw < 0 charges cold tank (adds chiller load during cheap off-peak hours).
     q_mech_net_w = max(0.0, q_mech_base_w - tes_kw * 1000.0)
 
     p_dry_fan_w = q_free_w * (0.020 + 0.022 * (1.0 - free_frac))
-    t_evap_k = (t_sup - 4.5) + 273.15
-    t_cond_k = max(t_wb + 10.5, t_amb + 4.5) + 273.15
-    lift = max(12.0, t_cond_k - t_evap_k)
-    cop_sys = min(7.2, max(2.4, 0.36 * (t_evap_k / lift)))
+    t_evap_c = t_sup - 4.5
+    t_cond_c = max(t_wb + 10.5, t_amb + 4.5)
+    plr = q_mech_net_w / max(1.0, q_liq)
+    cop_sys = ahri_chiller_cop(t_evap_c, t_cond_c, part_load_ratio=plr)
     p_chiller_w = q_mech_net_w / cop_sys if q_mech_net_w > 0.0 else 0.0
     p_air_crah_w = q_air / AIR_CRAH_COP
+
+    # Cooling tower evaporative water use (chiller condenser rejects q_mech_net + p_chiller)
+    q_tower_kw = (q_mech_net_w + p_chiller_w) / 1000.0 if q_mech_net_w > 0.0 else 0.0
+    water_l_hr = evaporative_water_liters_per_hr(q_tower_kw, t_wb)
+    wue = water_l_hr / max(1e-6, p_rack_it / 1000.0)
 
     p_cool_tot_w = p_cdu_pump_w + p_plant_pump_w + p_dry_fan_w + p_chiller_w + p_air_crah_w
     p_ups_w = UPS_LOSS_FRAC * (p_rack_it + p_cool_tot_w)
@@ -323,7 +369,15 @@ def evaluate_rack_steady(
     capex_hr = platform.capex_per_hr_usd
     tot_cost_hr = elec_cost_hr + capex_hr
     cost_per_pflop_hr = tot_cost_hr / max(1e-6, eff_pflops)
-    thermal_safe = (not thermal_runaway) and (t_j <= platform.t_j_wall_c) and (t_hbm <= platform.t_hbm_wall_c)
+    condensation_safe = t_sup >= t_dew_lim
+    hydraulic_safe = (dp_pa / 1000.0) <= platform.max_dp_kpa
+    thermal_safe = (
+        (not thermal_runaway)
+        and (t_j <= platform.t_j_wall_c)
+        and (t_hbm <= platform.t_hbm_wall_c)
+        and condensation_safe
+        and hydraulic_safe
+    )
 
     return RackOperatingState(
         rack_id=platform.rack_id,
@@ -364,6 +418,15 @@ def evaluate_rack_steady(
         total_cost_hr_usd=round(tot_cost_hr, 4),
         cost_per_eff_pflop_hr_usd=round(cost_per_pflop_hr, 5),
         thermal_safe=thermal_safe,
+        coolant=cool,
+        reynolds_number=round(re_num, 1),
+        nusselt_number=round(nu_num, 2),
+        t_dew_limit_c=round(t_dew_lim, 2),
+        condensation_safe=condensation_safe,
+        hydraulic_safe=hydraulic_safe,
+        water_l_hr=round(water_l_hr, 2),
+        wue_l_kwh=round(wue, 4),
+        entropy_gen_w_k=round(s_gen_w_k, 3),
     )
 
 
@@ -380,6 +443,8 @@ def simulate_n1_fault_transient(
     t_amb_c: float = 28.0,
     t_wb_c: float = 21.0,
     chiller_drift_rate_k_min: float = 1.8,
+    coolant: str | None = None,
+    r_cond_delta: float = 0.0,
 ) -> FaultTransientResult:
     """Exact 2nd-order Heun (RK2) transient ODE simulation of N+1 CDU pump trip or chiller loss.
 
@@ -394,6 +459,7 @@ def simulate_n1_fault_transient(
         raise ValueError(f"Unknown fault_type '{fault_type}'")
     if duration_s <= 0.0 or n_steps < 10:
         raise ValueError("duration_s must be positive and n_steps >= 10")
+    cool = (coolant or platform.default_coolant).lower().strip()
 
     ss = evaluate_rack_steady(
         platform,
@@ -403,13 +469,19 @@ def simulate_n1_fault_transient(
         t_amb_c=t_amb_c,
         t_wb_c=t_wb_c,
         fouling=fouling,
+        coolant=cool,
+        r_cond_delta=r_cond_delta,
     )
 
     dt = duration_s / float(n_steps)
     p_dyn_gpu = platform.p_dyn_gpu_w * power_cap_frac
     p_hbm_dyn = platform.p_hbm_dyn_w * power_cap_frac
     p_aux = platform.p_aux_rack_w * (0.40 + 0.60 * power_cap_frac)
+    r_cond_eff = max(0.002, platform.r_cond_k_w + r_cond_delta)
     r_foul_gpu = 0.0065 * fouling * (platform.r_cond_k_w / 0.0152)
+    fl_ref = fluid_properties(t_sup_c + 5.5, cool)
+    rho_fl = fl_ref.rho_kg_m3
+    cp_fl = fl_ref.cp_j_kg_k
 
     # Initial states at t = 0- (steady equilibrium)
     t_cool = ss.t_sup_c + 0.56 * ss.delta_t_coolant_c
@@ -443,10 +515,13 @@ def simulate_n1_fault_transient(
     def _derivs(t_s: float, tc: float, tj: float, th: float) -> tuple[float, float, float, float, float]:
         ts_in, ff = _fault_boundary(t_s)
         v = ff * platform.v_nom_m3_s
-        m_dot = v * RHO_WATER
-        r_conv = platform.r_conv0_k_w * ((platform.v_nom_m3_s / v) ** 0.8)
-        r_gpu = r_conv + platform.r_cond_k_w + r_foul_gpu
-        r_hbm = r_conv * 1.04 + platform.r_cond_k_w + platform.r_hbm_offset_k_w + 1.08 * r_foul_gpu
+        m_dot = v * rho_fl
+        r_conv_ratio, _dp_r, _re, _nu = microchannel_convection_and_dp_ratios(
+            tc, ff, coolant=cool, ref_coolant=platform.default_coolant
+        )
+        r_conv = platform.r_conv0_k_w * r_conv_ratio
+        r_gpu = r_conv + r_cond_eff + r_foul_gpu
+        r_hbm = r_conv * 1.04 + r_cond_eff + platform.r_hbm_offset_k_w + 1.08 * r_foul_gpu
 
         p_leak = platform.p_leak0_gpu_w * math.exp(min(3.4, platform.leak_alpha_per_k * (tj - 65.0)))
         p_ref = platform.p_hbm_ref0_w * (2.0 ** min(5.5, (th - 65.0) / 10.0))
@@ -456,7 +531,7 @@ def simulate_n1_fault_transient(
         q_pkg_to_cool_gpu = (tj - tc) / r_gpu
         q_to_loop = platform.liquid_fraction * (platform.n_gpus * q_pkg_to_cool_gpu + p_aux)
         # Outflow cooling via bulk advection: m_dot * Cp * (T_out - T_sup), where T_out - T_sup = (tc - ts_in)/0.56
-        q_adv = m_dot * CP_WATER * max(0.0, (tc - ts_in) / 0.56)
+        q_adv = m_dot * cp_fl * max(0.0, (tc - ts_in) / 0.56)
 
         dtc = (q_to_loop - q_adv) / c_loop
         dtj = (p_gpu - q_pkg_to_cool_gpu) / c_die

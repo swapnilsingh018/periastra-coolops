@@ -1,4 +1,4 @@
-"""Command-line interface for Periastra CoolOps AI Data-Center Co-Optimizer."""
+"""Command-line interface for Periastra CoolOps v0.2.0 Enterprise AI Data-Center Co-Optimizer."""
 
 from __future__ import annotations
 
@@ -9,13 +9,23 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import __version__
+from .calibration import (
+    generate_realistic_bms_telemetry,
+    load_bms_telemetry_csv,
+    run_shadow_mode_replay,
+)
 from .certificates import verify_certificate
-from .climates import list_hubs
+from .climates import generate_year_profile, list_hubs
 from .financials import run_campus_audit, run_global_matrix_benchmark
+from .fleet import build_heterogeneous_cluster, optimize_heterogeneous_fleet
 from .hardware import get_rack_platform, list_rack_platforms
+from .mpc import solve_receding_horizon_mpc
 from .optimizer import STRATEGIES, optimize_single_hour
 from .physics import simulate_n1_fault_transient
+from .reporting import write_executive_html_report
 from .server import serve_http
+from .thermophysics import SUPPORTED_COOLANTS
+from .validation import run_full_validation_suite
 
 
 def _write_json(path: Optional[str], data: object) -> None:
@@ -31,7 +41,7 @@ def _write_json(path: Optional[str], data: object) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="periastra-coolops",
-        description="Periastra CoolOps: Physics-Exact AI Data-Center Cooling, Silicon-Leakage & Grid-TOU Co-Optimizer.",
+        description="Periastra CoolOps v0.2.0: Enterprise AI Data-Center Cooling, Silicon-Leakage & Grid-TOU Co-Optimizer.",
     )
     parser.add_argument("--version", action="version", version=f"periastra-coolops {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -39,8 +49,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("list-hardware", help="List supported liquid-cooled GPU rack platforms")
     sub.add_parser("list-hubs", help="List global AI data-center climate & TOU tariff hubs")
 
-    p_opt = sub.add_parser("optimize-hour", help="Optimize a single hour setpoint with N+1 certification")
+    p_val = sub.add_parser("validate", help="Run 10-pillar ASHRAE/Gnielinski/AHRI/MPC/Fleet/Ledger validation suite")
+    p_val.add_argument("--out", default=None)
+
+    p_opt = sub.add_parser("optimize-hour", help="Optimize a single hour setpoint with N+1 & dew-point certification")
     p_opt.add_argument("--rack", default="gb200_nvl72")
+    p_opt.add_argument("--coolant", default=None, choices=SUPPORTED_COOLANTS)
     p_opt.add_argument("--t-amb", type=float, default=28.0)
     p_opt.add_argument("--t-wb", type=float, default=21.0)
     p_opt.add_argument("--price", type=float, default=0.14)
@@ -48,8 +62,37 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_opt.add_argument("--strategy", default="periastra_coolops_mpc", choices=STRATEGIES)
     p_opt.add_argument("--out", default=None)
 
+    p_mpc = sub.add_parser("mpc", help="Run 24-hour Bellman DP receding-horizon MPC with peak shaving & slew limit")
+    p_mpc.add_argument("--rack", default="gb200_nvl72")
+    p_mpc.add_argument("--hub", default="ercot_west_tx")
+    p_mpc.add_argument("--coolant", default=None, choices=SUPPORTED_COOLANTS)
+    p_mpc.add_argument("--hours", type=int, default=24)
+    p_mpc.add_argument("--fouling", type=float, default=0.15)
+    p_mpc.add_argument("--max-slew", type=float, default=2.0)
+    p_mpc.add_argument("--out", default=None)
+
+    p_sh = sub.add_parser("shadow-replay", help="Run read-only Shadow-Mode telemetry calibration & pilot ROI replay")
+    p_sh.add_argument("--rack", default="gb200_nvl72")
+    p_sh.add_argument("--hub", default="ercot_west_tx")
+    p_sh.add_argument("--csv", default=None, help="Optional real BMS CSV file; synthesizes realistic telemetry if omitted")
+    p_sh.add_argument("--racks", type=int, default=400)
+    p_sh.add_argument("--coolant", default=None, choices=SUPPORTED_COOLANTS)
+    p_sh.add_argument("--out", default=None)
+
+    p_fl = sub.add_parser("fleet", help="Optimize heterogeneous multi-CDU cluster to prevent all-reduce stragglers")
+    p_fl.add_argument("--rack", default="gb200_nvl72")
+    p_fl.add_argument("--cdus", type=int, default=16)
+    p_fl.add_argument("--racks-per-cdu", type=int, default=25)
+    p_fl.add_argument("--t-amb", type=float, default=35.0)
+    p_fl.add_argument("--t-wb", type=float, default=24.0)
+    p_fl.add_argument("--price", type=float, default=0.20)
+    p_fl.add_argument("--fouled-tail", type=float, default=0.42)
+    p_fl.add_argument("--workload", default="synchronous_training", choices=("synchronous_training", "independent_inference"))
+    p_fl.add_argument("--out", default=None)
+
     p_flt = sub.add_parser("simulate-fault", help="Run exact 180s RK2 N+1 CDU pump-trip or chiller-loss ODE")
     p_flt.add_argument("--rack", default="gb200_nvl72")
+    p_flt.add_argument("--coolant", default=None, choices=SUPPORTED_COOLANTS)
     p_flt.add_argument("--t-sup", type=float, default=32.0)
     p_flt.add_argument("--flow", type=float, default=1.0)
     p_flt.add_argument("--fouling", type=float, default=0.15)
@@ -60,12 +103,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_aud = sub.add_parser("audit", help="Run full-year (8,760-hr) 4-strategy AI campus physics & financial audit")
     p_aud.add_argument("--rack", default="gb200_nvl72")
     p_aud.add_argument("--hub", default="ercot_west_tx")
+    p_aud.add_argument("--coolant", default=None, choices=SUPPORTED_COOLANTS)
     p_aud.add_argument("--racks", type=int, default=400)
     p_aud.add_argument("--fouling", type=float, default=0.15)
     p_aud.add_argument("--hours", type=int, default=8760)
+    p_aud.add_argument("--html-report", default=None, help="Optional path to write standalone CFO HTML audit memo")
     p_aud.add_argument("--out", default=None)
 
-    p_bm = sub.add_parser("benchmark", help="Run global 4-Hub x 3-Rack 8,760-hr matrix benchmark (105,120 hours)")
+    p_bm = sub.add_parser("benchmark", help="Run global multi-hub x multi-rack 8,760-hr matrix benchmark")
     p_bm.add_argument("--racks", type=int, default=400)
     p_bm.add_argument("--fouling", type=float, default=0.15)
     p_bm.add_argument("--hours", type=int, default=8760)
@@ -74,7 +119,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_vc = sub.add_parser("verify-cert", help="Cryptographically verify SHA-256 operational or audit receipt JSON")
     p_vc.add_argument("path")
 
-    p_srv = sub.add_parser("serve", help="Launch on-prem localhost HTTP+JSON optimization & audit worker")
+    p_srv = sub.add_parser("serve", help="Launch on-prem localhost HTTP+JSON + Redfish + Prometheus worker")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8096)
 
@@ -87,6 +132,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.cmd == "list-hubs":
             print(json.dumps(list_hubs(), indent=2))
             return 0
+        if args.cmd == "validate":
+            rep = run_full_validation_suite()
+            _write_json(args.out, rep)
+            if args.out:
+                print(json.dumps(rep["summary"], indent=2))
+            return 0 if rep["summary"]["all_passed"] else 2
         if args.cmd == "optimize-hour":
             plat = get_rack_platform(args.rack)
             dec = optimize_single_hour(
@@ -96,8 +147,47 @@ def main(argv: Optional[List[str]] = None) -> int:
                 elec_price_kwh=args.price,
                 strategy=args.strategy,
                 fouling=args.fouling,
+                coolant=args.coolant,
             )
             _write_json(args.out, dec.to_dict())
+            return 0
+        if args.cmd == "mpc":
+            plat = get_rack_platform(args.rack)
+            env = generate_year_profile(args.hub, n_hours=max(288, args.hours + 240))
+            rep = solve_receding_horizon_mpc(
+                plat,
+                env[240 : 240 + args.hours],
+                fouling=args.fouling,
+                coolant=args.coolant,
+                max_slew_c_per_hr=args.max_slew,
+            )
+            _write_json(args.out, rep)
+            if args.out:
+                print(json.dumps(rep["summary"], indent=2))
+            return 0
+        if args.cmd == "shadow-replay":
+            plat = get_rack_platform(args.rack)
+            if args.csv:
+                tel = load_bms_telemetry_csv(args.csv)
+            else:
+                env = generate_year_profile(args.hub, n_hours=312)[240:312]
+                tel = generate_realistic_bms_telemetry(plat, env, coolant=args.coolant)
+            rep = run_shadow_mode_replay(plat, tel, n_racks=args.racks, coolant=args.coolant)
+            _write_json(args.out, rep)
+            if args.out:
+                print(json.dumps(rep["shadow_roi"], indent=2))
+            return 0
+        if args.cmd == "fleet":
+            plat = get_rack_platform(args.rack)
+            zones = build_heterogeneous_cluster(
+                n_cdus=args.cdus, racks_per_cdu=args.racks_per_cdu, fouled_tail_max=args.fouled_tail
+            )
+            rep = optimize_heterogeneous_fleet(
+                plat, zones, t_amb_c=args.t_amb, t_wb_c=args.t_wb, elec_price_kwh=args.price, workload=args.workload
+            )
+            _write_json(args.out, rep)
+            if args.out:
+                print(json.dumps(rep["summary"], indent=2))
             return 0
         if args.cmd == "simulate-fault":
             plat = get_rack_platform(args.rack)
@@ -108,6 +198,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 fouling=args.fouling,
                 fault_type=args.fault,
                 duration_s=args.duration,
+                coolant=args.coolant,
             )
             _write_json(args.out, res.to_dict())
             return 0
@@ -120,8 +211,15 @@ def main(argv: Optional[List[str]] = None) -> int:
                 n_racks=args.racks,
                 fouling=args.fouling,
                 n_hours=args.hours,
+                coolant=args.coolant,
             )
             _write_json(args.out, rep)
+            if args.html_report:
+                val = run_full_validation_suite()
+                plat = get_rack_platform(args.rack)
+                flt = optimize_heterogeneous_fleet(plat, build_heterogeneous_cluster(n_cdus=16, racks_per_cdu=max(1, args.racks // 16)))
+                write_executive_html_report(args.html_report, rep, validation_report=val, fleet_report=flt)
+                print(f"Wrote boardroom HTML audit report: {args.html_report}")
             if args.out:
                 print(json.dumps(rep["executive_roi"], indent=2))
             return 0

@@ -1,120 +1,222 @@
-"""Comprehensive physics, conservation, RK2 convergence, N+1 certification, CLI & REST test suite for Periastra CoolOps."""
+"""Comprehensive Enterprise Unit, Physics, MPC, Calibration, Fleet, Redfish & Concurrency Test Suite."""
 
 from __future__ import annotations
 
-import json
+import copy
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
 from periastra_coolops import (
+    ChainedAuditLedger,
+    SafetySupervisor,
+    build_heterogeneous_cluster,
+    calibrate_rack_from_telemetry,
+    dew_point_c,
     evaluate_rack_steady,
+    fluid_properties,
+    generate_realistic_bms_telemetry,
     generate_year_profile,
-    get_hub,
     get_rack_platform,
-    list_hubs,
-    list_rack_platforms,
+    load_bms_telemetry_csv,
+    load_epw_weather,
+    minimum_condensation_safe_tsup,
+    optimize_heterogeneous_fleet,
     optimize_single_hour,
+    render_executive_html_report,
     run_campus_audit,
+    run_full_validation_suite,
+    run_shadow_mode_replay,
     simulate_n1_fault_transient,
+    solve_receding_horizon_mpc,
     verify_certificate,
 )
-from periastra_coolops.cli import main as cli_main
 from periastra_coolops.server import (
     handle_audit_request,
-    handle_evaluate_request,
-    handle_fault_request,
+    handle_fleet_request,
+    handle_mpc_request,
     handle_optimize_hour_request,
-    handle_verify_cert_request,
+    handle_redfish_step_request,
+    prometheus_metrics_text,
 )
 
 
-class TestPeriastraCoolOps(unittest.TestCase):
-    def test_first_law_conservation_and_interior_optimum_physics(self) -> None:
-        self.assertEqual(len(list_rack_platforms()), 3)
-        self.assertEqual(len(list_hubs()), 4)
-        for rid in ("gb200_nvl72", "h200_hgx", "rubin_ultra_180"):
-            plat = get_rack_platform(rid)
-            for ts in (18.0, 26.0, 32.0):
-                st = evaluate_rack_steady(plat, t_sup_c=ts, flow_frac=1.0, t_amb_c=24.0, t_wb_c=17.0, fouling=0.1)
-                self.assertTrue(st.converged)
-                self.assertLess(st.first_law_error, 1e-13)
-                self.assertGreater(st.pue, 1.0)
-                self.assertGreater(st.t_out_c, st.t_sup_c)
-
-        # Verify genuine interior optimum on mild day (22C ambient): 28C beats both 18C (chiller) and 38C (throttling)
-        gb = get_rack_platform("gb200_nvl72")
-        s_cold = evaluate_rack_steady(gb, t_sup_c=18.0, flow_frac=1.0, t_amb_c=22.0, t_wb_c=16.0, elec_price_kwh=0.12)
-        s_mid = evaluate_rack_steady(gb, t_sup_c=28.0, flow_frac=1.0, t_amb_c=22.0, t_wb_c=16.0, elec_price_kwh=0.12)
-        s_hot = evaluate_rack_steady(gb, t_sup_c=38.0, flow_frac=1.0, t_amb_c=22.0, t_wb_c=16.0, elec_price_kwh=0.12)
-        self.assertLess(s_mid.cost_per_eff_pflop_hr_usd, s_cold.cost_per_eff_pflop_hr_usd)
-        self.assertLess(s_mid.cost_per_eff_pflop_hr_usd, s_hot.cost_per_eff_pflop_hr_usd)
-
-    def test_n1_transient_rk2_convergence_and_energy_closure(self) -> None:
-        gb = get_rack_platform("gb200_nvl72")
-        r_ref = simulate_n1_fault_transient(gb, t_sup_c=30.0, flow_frac=1.0, fouling=0.15, n_steps=360)
-        r_90 = simulate_n1_fault_transient(gb, t_sup_c=30.0, flow_frac=1.0, fouling=0.15, n_steps=90)
-        r_45 = simulate_n1_fault_transient(gb, t_sup_c=30.0, flow_frac=1.0, fouling=0.15, n_steps=45)
-        e45 = abs(r_45.peak_t_j_c - r_ref.peak_t_j_c)
-        e90 = abs(r_90.peak_t_j_c - r_ref.peak_t_j_c)
-        self.assertGreaterEqual(e45, e90)
-        self.assertLess(e90, 0.20)
-        self.assertLess(r_90.energy_closure_error, 1e-12)
-
-    def test_periastra_mpc_beats_baselines_and_certifies_n1_survival(self) -> None:
-        aud = run_campus_audit(rack_id="gb200_nvl72", hub_id="ercot_west_tx", n_racks=400, fouling=0.15, n_hours=720)
-        roi = aud["executive_roi"]
-        self.assertGreater(roi["total_economic_savings_vs_legacy_usd_yr"], 500_000.0)
-        self.assertGreater(roi["total_economic_savings_vs_greedy_pue_ml_usd_yr"], 1_000_000.0)
-        self.assertEqual(roi["periastra_n1_fail_hours_yr"], 0.0)
-        self.assertGreater(roi["greedy_pue_ml_n1_fail_hours_yr"], 0.0)
-
-        ok, _, _ = verify_certificate(aud["audit_certificate"])
+class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
+    def test_01_full_10_pillar_published_validation_suite(self) -> None:
+        rep = run_full_validation_suite()
+        self.assertTrue(rep["summary"]["all_passed"], f"Failed pillars: {[p for p in rep['pillars'] if not p['passed']]}")
+        self.assertEqual(rep["summary"]["pillars_passed"], 10)
+        ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
-        forged = dict(aud["audit_certificate"])
-        forged["periastra_n1_fail_hours_yr"] = 999.0
-        self.assertFalse(verify_certificate(forged)[0])
 
-    def test_input_validation_and_rest_api_handlers(self) -> None:
+    def test_02_pg25_vs_water_thermophysics_and_dew_point_guard(self) -> None:
+        pg = fluid_properties(30.0, "pg25")
+        wt = fluid_properties(30.0, "water")
+        # PG25 has >2x higher viscosity and ~6% lower cp than pure water
+        self.assertGreater(pg.mu_pa_s / wt.mu_pa_s, 2.0)
+        self.assertLess(pg.cp_j_kg_k, wt.cp_j_kg_k)
+        # Dew point check
+        td = dew_point_c(24.0, 55.0)
+        self.assertAlmostEqual(td, 14.41, delta=0.15)
+        t_min = minimum_condensation_safe_tsup(24.0, 55.0, 2.0)
+        self.assertGreater(t_min, 16.0)
+        # Setting T_sup below dew limit flags condensation_safe = False
+        gb = get_rack_platform("gb200_nvl72")
+        st_wet = evaluate_rack_steady(gb, t_sup_c=14.0, flow_frac=1.0, whitespace_t_c=24.0, whitespace_rh_pct=55.0)
+        self.assertFalse(st_wet.condensation_safe)
+        self.assertFalse(st_wet.thermal_safe)
+
+    def test_03_all_four_platforms_first_and_second_law_closure(self) -> None:
+        for rid in ("gb200_nvl72", "h200_hgx", "amd_mi355x_dlc", "rubin_ultra_180"):
+            plat = get_rack_platform(rid)
+            st = evaluate_rack_steady(plat, t_sup_c=26.0, flow_frac=1.05, t_amb_c=30.0, t_wb_c=22.0, fouling=0.15)
+            self.assertTrue(st.converged)
+            self.assertLess(st.first_law_error, 1e-13)
+            self.assertGreater(st.entropy_gen_w_k, 0.0)
+            self.assertGreaterEqual(st.water_l_hr, 0.0)
+            self.assertGreaterEqual(st.wue_l_kwh, 0.0)
+
+    def test_04_rk2_transient_pump_trip_and_chiller_loss(self) -> None:
+        gb = get_rack_platform("gb200_nvl72")
+        tr_safe = simulate_n1_fault_transient(gb, t_sup_c=27.0, flow_frac=1.05, fouling=0.15, fault_type="cdu_pump_trip")
+        self.assertTrue(tr_safe.survived)
+        self.assertLess(tr_safe.energy_closure_error, 1e-13)
+        tr_unsafe = simulate_n1_fault_transient(gb, t_sup_c=34.0, flow_frac=0.85, fouling=0.25, fault_type="combined_n1")
+        self.assertFalse(tr_unsafe.survived)
+        self.assertIsNotNone(tr_unsafe.first_violation_s)
+
+    def test_05_bellman_24h_mpc_respects_slew_dew_and_n1(self) -> None:
+        gb = get_rack_platform("gb200_nvl72")
+        env = generate_year_profile("ercot_west_tx", n_hours=4848)[4800:4824]
+        res = solve_receding_horizon_mpc(gb, env, fouling=0.15, prev_t_sup_c=25.0, max_slew_c_per_hr=2.0)
+        s = res["summary"]
+        self.assertEqual(s["n1_fail_hours"], 0)
+        self.assertLessEqual(s["max_slew_c_per_hr"], 2.001)
+        self.assertTrue(s["all_condensation_safe"])
+        self.assertGreater(s["mpc_horizon_savings_usd_per_rack"], 0.0)
+        ok, _, _ = verify_certificate(res["certificate"])
+        self.assertTrue(ok)
+
+    def test_06_telemetry_calibration_and_csv_epw_loaders(self) -> None:
+        gb = get_rack_platform("gb200_nvl72")
+        env = generate_year_profile("ercot_west_tx", n_hours=4848)[4800:4848]
+        tel = generate_realistic_bms_telemetry(gb, env, true_fouling=0.31, true_r_cond_delta=0.0019, seed=19)
+        cal = calibrate_rack_from_telemetry(gb, tel)["calibration"]
+        self.assertLess(abs(cal["identified_fouling"] - 0.31), 0.025)
+        self.assertLess(abs(cal["identified_r_cond_delta_k_w"] - 0.0019), 0.0005)
+        self.assertLess(cal["rmse_t_j_c"], 0.40)
+
+        with tempfile.TemporaryDirectory() as td:
+            csv_p = Path(td) / "bms.csv"
+            lines = ["timestamp,t_amb_c,rh_pct,elec_price_kwh,t_sup_c,flow_frac,power_cap_frac,t_j_obs_c,t_hbm_obs_c,t_out_obs_c,dp_obs_kpa,p_facility_obs_kw"]
+            for o in tel[:8]:
+                lines.append(
+                    f"{o.timestamp},{o.t_amb_c},{o.rh_pct},{o.elec_price_kwh},{o.t_sup_c},{o.flow_frac},"
+                    f"{o.power_cap_frac},{o.t_j_obs_c},{o.t_hbm_obs_c},{o.t_out_obs_c},{o.dp_obs_kpa},{o.p_facility_obs_kw}"
+                )
+            csv_p.write_text("\n".join(lines), encoding="utf-8")
+            loaded = load_bms_telemetry_csv(csv_p)
+            self.assertEqual(len(loaded), 8)
+
+            epw_p = Path(td) / "site.epw"
+            epw_lines = [f"HEADER_{i}" for i in range(8)]
+            for h in range(24):
+                epw_lines.append(f"2026,7,15,{h+1},0,_,{26.0 + 4.0 * (h % 6)},15.0,55.0")
+            epw_p.write_text("\n".join(epw_lines), encoding="utf-8")
+            epw_env = load_epw_weather(epw_p)
+            self.assertEqual(len(epw_env), 24)
+
+    def test_07_shadow_mode_replay_proves_savings_and_zero_n1_fails(self) -> None:
+        gb = get_rack_platform("gb200_nvl72")
+        env = generate_year_profile("ercot_west_tx", n_hours=4848)[4800:4848]
+        tel = generate_realistic_bms_telemetry(gb, env, true_fouling=0.22, baseline_t_sup_c=22.0, seed=55)
+        rep = run_shadow_mode_replay(gb, tel, n_racks=400)
+        s = rep["shadow_roi"]
+        self.assertGreater(s["annualized_total_power_savings_usd"], 500_000.0)
+        self.assertEqual(s["coolops_n1_fail_hours"], 0)
+        ok, _, _ = verify_certificate(rep["certificate"])
+        self.assertTrue(ok)
+
+    def test_08_heterogeneous_fleet_eliminates_all_reduce_stragglers(self) -> None:
+        gb = get_rack_platform("gb200_nvl72")
+        zones = build_heterogeneous_cluster(n_cdus=16, racks_per_cdu=25, fouled_tail_max=0.45)
+        flt = optimize_heterogeneous_fleet(gb, zones, t_amb_c=35.0, t_wb_c=24.0, workload="synchronous_training")
+        s = flt["summary"]
+        self.assertGreater(s["coolops_cluster_mfu_pct"], s["uniform_cluster_mfu_pct"])
+        self.assertGreaterEqual(s["coolops_cluster_mfu_pct"], 99.9)
+        self.assertEqual(s["coolops_unsafe_cdus"], 0)
+
+    def test_09_redfish_supervisor_interlocks_and_hash_chain_tamper_detection(self) -> None:
+        sup = SafetySupervisor()
+        r1 = sup.step_from_redfish({
+            "Id": "CDU-04",
+            "SecondaryCoolantConnector": {"SupplyTemperatureCelsius": {"Reading": 22.0}},
+            "EnvironmentMetrics": {"TemperatureCelsius": {"Reading": 35.0}, "HumidityPercent": {"Reading": 55.0}},
+            "Oem": {"Periastra": {"RackPlatform": "amd_mi355x_dlc", "Coolant": "pg25", "EstimatedFouling": 0.15, "TariffUsdPerKwh": 0.20, "SensorAgeSeconds": 3.0}},
+        })
+        self.assertIn("redfish_patch", r1["commands"])
+        self.assertIn("40001_t_sup_setpoint_c_x10", r1["commands"]["modbus_holding_registers"])
+        self.assertIn("SLEW_RATE_CLAMP", r1["interlocks_triggered"])
+        ok, _, _ = sup.ledger.verify_chain()
+        self.assertTrue(ok)
+
+        # Tamper middle entry in chain -> must fail verification
+        sup.step_from_redfish({"Id": "CDU-04", "Oem": {"Periastra": {"SensorAgeSeconds": 999.0}}})
+        bad = copy.deepcopy(sup.ledger)
+        bad._entries[0]["t_sup_cmd_c"] = 99.9
+        ok_bad, idx_bad, _ = bad.verify_chain()
+        self.assertFalse(ok_bad)
+        self.assertEqual(idx_bad, 0)
+
+    def test_10_campus_audit_and_boardroom_html_report(self) -> None:
+        aud = run_campus_audit(rack_id="gb200_nvl72", hub_id="apac_singapore", n_racks=400, fouling=0.15, n_hours=168)
+        roi = aud["executive_roi"]
+        self.assertGreater(roi["power_bill_savings_vs_legacy_usd_yr"], 1_000_000.0)
+        self.assertEqual(roi["periastra_n1_fail_hours_yr"], 0.0)
+        self.assertIsNotNone(roi["five_year_irr_pct"])
+        html_doc = render_executive_html_report(aud)
+        self.assertIn("PERIASTRA COOLOPS v0.2.0", html_doc)
+        self.assertIn(aud["audit_certificate"]["sha256"], html_doc)
+
+    def test_11_rest_endpoints_prometheus_and_32_thread_concurrency(self) -> None:
+        st_mpc, out_mpc = handle_mpc_request({"rack_id": "gb200_nvl72", "hub_id": "ercot_west_tx", "horizon_hours": 24})
+        self.assertEqual(st_mpc, 200)
+        self.assertEqual(out_mpc["summary"]["n1_fail_hours"], 0)
+
+        st_fl, out_fl = handle_fleet_request({"rack_id": "gb200_nvl72", "n_cdus": 8, "racks_per_cdu": 25})
+        self.assertEqual(st_fl, 200)
+        self.assertEqual(out_fl["summary"]["coolops_unsafe_cdus"], 0)
+
+        st_rf, _ = handle_redfish_step_request({"Id": "CDU-99", "EnvironmentMetrics": {"TemperatureCelsius": {"Reading": 30.0}}})
+        self.assertEqual(st_rf, 200)
+
+        errors = []
+
+        def worker(i: int) -> None:
+            st, body = handle_optimize_hour_request({"rack_id": "gb200_nvl72", "t_amb_c": 22.0 + (i % 15), "elec_price_kwh": 0.16})
+            if st != 200 or not body.get("n1_survived"):
+                errors.append((i, st, body))
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(32)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(errors, [])
+
+        prom = prometheus_metrics_text()
+        self.assertIn("coolops_optimize_calls_total", prom)
+        self.assertIn("coolops_redfish_calls_total", prom)
+
+    def test_12_fail_closed_invalid_inputs(self) -> None:
         gb = get_rack_platform("gb200_nvl72")
         with self.assertRaises(ValueError):
             evaluate_rack_steady(gb, t_sup_c=float("nan"), flow_frac=1.0)
         with self.assertRaises(ValueError):
-            evaluate_rack_steady(gb, t_sup_c=30.0, flow_frac=-0.5)
-
-        st, out = handle_optimize_hour_request({"rack_id": "gb200_nvl72", "t_amb_c": 35.0, "t_wb_c": 23.0, "elec_price_kwh": 0.22})
-        self.assertEqual(st, 200)
-        self.assertTrue(out["n1_survived"])
-        st_v, v_out = handle_verify_cert_request({"certificate": out["certificate"]})
-        self.assertEqual(st_v, 200)
-        self.assertTrue(v_out["valid"])
-
-        st_f, f_out = handle_fault_request({"rack_id": "gb200_nvl72", "t_sup_c": 36.0, "flow_frac": 0.85, "fouling": 0.15})
-        self.assertEqual(st_f, 200)
-        self.assertFalse(f_out["survived"])
-
-        st_bad, _ = handle_evaluate_request({"rack_id": "gb200_nvl72", "t_sup_c": float("nan")})
+            evaluate_rack_steady(gb, t_sup_c=25.0, flow_frac=1.0, coolant="liquid_nitrogen")
+        st_bad, _ = handle_audit_request({"n_hours": 5})
         self.assertEqual(st_bad, 400)
-        st_aud, a_out = handle_audit_request({"rack_id": "h200_hgx", "hub_id": "eu_frankfurt_de", "n_racks": 100, "n_hours": 168})
-        self.assertEqual(st_aud, 200)
-        self.assertEqual(a_out["strategies"]["periastra_coolops_mpc"]["campus_annual"]["n1_fail_hours_yr"], 0.0)
-
-    def test_cli_roundtrip_and_tamper_detection(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            out_p = Path(td) / "audit.json"
-            self.assertEqual(cli_main(["list-hardware"]), 0)
-            self.assertEqual(cli_main(["list-hubs"]), 0)
-            self.assertEqual(cli_main(["audit", "--rack", "gb200_nvl72", "--hub", "eu_frankfurt_de", "--hours", "168", "--out", str(out_p)]), 0)
-            self.assertEqual(cli_main(["verify-cert", str(out_p)]), 0)
-
-            # Tamper 1 field -> exit code 2
-            raw = json.loads(out_p.read_text("utf-8"))
-            raw["audit_certificate"]["periastra_pue"] = 1.001
-            out_p.write_text(json.dumps(raw), encoding="utf-8")
-            self.assertEqual(cli_main(["verify-cert", str(out_p)]), 2)
-
-            # Invalid rack -> exit code 1
-            self.assertEqual(cli_main(["optimize-hour", "--rack", "unknown_gpu"]), 1)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
-"""Verified 2026 AI GPU Rack Hardware Specifications for Periastra CoolOps.
+"""Verified 2026 Multi-Vendor AI GPU Rack Hardware Specifications for Periastra CoolOps.
 
-Models three production & next-generation direct-to-chip (DLC) liquid-cooled rack platforms:
-  1. gb200_nvl72    : NVIDIA GB200 NVL72 (72 Blackwell B200 GPUs, ~120 kW/rack, $3.0M/rack)
-  2. h200_hgx       : NVIDIA HGX H200 Liquid-Cooled (32 H200 GPUs / 4 nodes, ~48 kW/rack, $1.35M/rack)
-  3. rubin_ultra_180: Next-Gen 180 kW Ultra-Dense AI Rack (72 x 1.8 kW GPUs, ~180 kW/rack, $4.4M/rack)
+Models four production & next-generation direct-to-chip (DLC) liquid-cooled rack platforms:
+  1. gb200_nvl72    : NVIDIA GB200 NVL72 (72 Blackwell B200 GPUs, ~120 kW/rack, PG25, $3.0M/rack)
+  2. h200_hgx       : NVIDIA HGX H200 Liquid-Cooled (32 H200 GPUs / 4 nodes, ~48 kW/rack, PG25, $1.35M/rack)
+  3. amd_mi355x_dlc : AMD Instinct MI355X 128-GPU DLC Rack (~140 kW/rack, PG25, $3.2M/rack)
+  4. rubin_ultra_180: Rubin-Class 180 kW Ultra-Dense AI Rack (72 x 1.8 kW GPUs, ~180 kW/rack, PG25, $4.4M/rack)
 """
 
 from __future__ import annotations
@@ -39,6 +40,9 @@ class RackPlatform:
     c_loop_j_k: float         # Lumped liquid + cold-plate + manifold thermal mass per rack (J/K)
     c_die_j_k: float          # Lumped silicon + package copper spreader thermal mass per GPU (J/K)
     n_cdu_pumps: int          # Redundant CDU pumps per cluster block (N+1 -> 1 trip leaves (N-1)/N flow)
+    default_coolant: str = "pg25"      # ASHRAE/OCP standard 25% propylene glycol ("pg25") or "water"
+    max_dp_kpa: float = 340.0          # Maximum safe quick-disconnect & cold-plate manifold delta-P (kPa)
+    max_slew_c_per_hr: float = 2.0     # Maximum supply temperature ramp rate (C/hr) to avoid thermal shock
 
     @property
     def capex_per_hr_usd(self) -> float:
@@ -106,9 +110,39 @@ RACK_PLATFORMS: Dict[str, RackPlatform] = {
         c_die_j_k=380.0,
         n_cdu_pumps=3,
     ),
+    "amd_mi355x_dlc": RackPlatform(
+        rack_id="amd_mi355x_dlc",
+        name="AMD Instinct MI355X DLC Rack (140 kW)",
+        vendor_class="CDNA-4 128-GPU Direct-to-Chip",
+        n_gpus=64,
+        p_dyn_gpu_w=1380.0,
+        p_leak0_gpu_w=195.0,
+        leak_alpha_per_k=0.026,
+        p_hbm_dyn_w=145.0,
+        p_hbm_ref0_w=24.0,
+        p_aux_rack_w=28000.0,
+        liquid_fraction=0.90,
+        v_nom_m3_s=0.00235,      # 141 L/min
+        dp_nom_pa=175000.0,      # 1.75 bar
+        plant_pump_nom_w=2600.0,
+        r_conv0_k_w=0.0092,
+        r_cond_k_w=0.0128,
+        r_hbm_offset_k_w=0.0009,
+        t_j_wall_c=84.0,
+        t_hbm_wall_c=85.0,
+        rack_capex_usd=3_200_000.0,
+        amort_hours=31_536.0,    # $101.47/rack-hr
+        peak_fp8_pflops=420.0,
+        c_loop_j_k=158_000.0,
+        c_die_j_k=440.0,
+        n_cdu_pumps=3,
+        default_coolant="pg25",
+        max_dp_kpa=360.0,
+        max_slew_c_per_hr=2.0,
+    ),
     "rubin_ultra_180": RackPlatform(
         rack_id="rubin_ultra_180",
-        name="Next-Gen 180 kW Ultra-Dense AI Rack",
+        name="Rubin-Class Ultra-Dense AI Rack (180 kW)",
         vendor_class="2nm GAA + HBM4 16-Hi High-Flux DLC",
         n_gpus=72,
         p_dyn_gpu_w=1540.0,

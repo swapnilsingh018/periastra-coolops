@@ -12,6 +12,7 @@ Periastra CoolOps solves the coupled multi-objective physics problem at every ho
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import math
 from typing import Any, Dict, List, Optional, Tuple
 
 from .certificates import sign_certificate
@@ -61,6 +62,7 @@ def _fast_n1_safe_envelope(
     fouling: float,
     t_amb_c: float,
     t_wb_c: float,
+    coolant: str | None = None,
 ) -> Tuple[bool, float, float]:
     """Verify 180s N+1 CDU pump-trip survival via exact RK2 transient ODE (fast 36-step pass)."""
     tr = simulate_n1_fault_transient(
@@ -74,6 +76,7 @@ def _fast_n1_safe_envelope(
         n_steps=36,
         t_amb_c=t_amb_c,
         t_wb_c=t_wb_c,
+        coolant=coolant,
     )
     return tr.survived, tr.peak_t_j_c, tr.peak_t_hbm_c
 
@@ -91,10 +94,13 @@ def optimize_single_hour(
     require_n1_survival: bool = True,
     sign_receipt: bool = True,
     n1_margin_cache: Optional[Dict[Tuple[int, int, int], Tuple[bool, float, float]]] = None,
+    coolant: str | None = None,
+    t_dew_limit_c: float = 16.4,
 ) -> OptimizationDecision:
     """Compute optimal hourly operating setpoint (T_sup, flow_frac, power_cap) under chosen strategy."""
     if strategy not in STRATEGIES:
         raise ValueError(f"Unknown strategy '{strategy}'. Valid: {', '.join(STRATEGIES)}")
+    cool = coolant or platform.default_coolant
 
     def _check_n1(ts: float, ff: float, pc: float) -> Tuple[bool, float, float]:
         key = (int(round(ts * 2)), int(round(ff * 20)), int(round(pc * 20)))
@@ -108,6 +114,7 @@ def optimize_single_hour(
             fouling=fouling,
             t_amb_c=t_amb_c,
             t_wb_c=t_wb_c,
+            coolant=cool,
         )
         if n1_margin_cache is not None:
             n1_margin_cache[key] = res
@@ -117,7 +124,7 @@ def optimize_single_hour(
         ts, ff, pc = 22.0, 1.00, 1.00
         st = evaluate_rack_steady(
             platform, t_sup_c=ts, flow_frac=ff, power_cap_frac=pc,
-            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh,
+            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh, coolant=cool,
         )
         surv, pk_j, pk_h = _check_n1(ts, ff, pc)
 
@@ -125,7 +132,7 @@ def optimize_single_hour(
         ts, ff, pc = 33.0, 0.92, 1.00
         st = evaluate_rack_steady(
             platform, t_sup_c=ts, flow_frac=ff, power_cap_frac=pc,
-            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh,
+            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh, coolant=cool,
         )
         surv, pk_j, pk_h = _check_n1(ts, ff, pc)
 
@@ -138,7 +145,8 @@ def optimize_single_hour(
             for ff_i in (65, 75, 85, 95, 105):
                 ff_f = ff_i * 0.01
                 _cost, pue_c, _safe, runaway, _tj, _th = eval_candidate_fast(
-                    platform, ts_f, ff_f, 1.0, t_amb_c, t_wb_c, fouling, elec_price_kwh, 0.0
+                    platform, ts_f, ff_f, 1.0, t_amb_c, t_wb_c, fouling, elec_price_kwh, 0.0,
+                    coolant=cool, t_dew_limit_c=t_dew_limit_c,
                 )
                 if runaway:
                     continue
@@ -147,20 +155,23 @@ def optimize_single_hour(
                     best_pair = (ts_f, ff_f)
         st = evaluate_rack_steady(
             platform, t_sup_c=best_pair[0], flow_frac=best_pair[1], power_cap_frac=1.0,
-            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh,
+            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh, coolant=cool,
         )
         surv, pk_j, pk_h = _check_n1(st.t_sup_c, st.flow_frac, st.power_cap_frac)
 
     else:
         # Periastra CoolOps MPC: Jointly optimizes (T_sup, flow_frac, power_cap) for minimum $/eff-PFLOP-hr
-        # subject to strict steady-state safety AND 180s N+1 CDU pump-trip survival certification!
+        # subject to dew-point guard, hydraulic dP limit, steady-state walls, AND 180s N+1 survival!
         best_cost = 1e18
         best_cfg: Optional[Tuple[float, float, float]] = None
         best_n1 = (False, 999.0, 999.0)
 
-        ts_a = max(17.0, min(34.0, round((t_amb_c + 5.5) * 2.0) * 0.5))
-        ts_b = max(17.0, min(34.0, round((t_amb_c + 7.5) * 2.0) * 0.5))
-        ts_candidates = (17.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0, ts_a, ts_b)
+        t_lo = max(17.0, math.ceil(t_dew_limit_c * 2.0) * 0.5)
+        ts_a = max(t_lo, min(34.0, round((t_amb_c + 5.5) * 2.0) * 0.5))
+        ts_b = max(t_lo, min(34.0, round((t_amb_c + 7.5) * 2.0) * 0.5))
+        ts_candidates = tuple(ts for ts in (17.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0, ts_a, ts_b) if ts >= t_dew_limit_c)
+        if not ts_candidates:
+            ts_candidates = (t_lo,)
         ff_candidates = (0.75, 0.85, 0.95, 1.05, 1.15)
         pc_candidates = (1.00,) if elec_price_kwh < 0.25 else (1.00, 0.94)
         tj_lim = platform.t_j_wall_c - 1.5
@@ -170,7 +181,8 @@ def optimize_single_hour(
             for ts in ts_candidates:
                 for ff in ff_candidates:
                     cost_c, _pue_c, safe_c, _run, tj_c, th_c = eval_candidate_fast(
-                        platform, ts, ff, pc, t_amb_c, t_wb_c, fouling, elec_price_kwh, tes_assist_kw
+                        platform, ts, ff, pc, t_amb_c, t_wb_c, fouling, elec_price_kwh, tes_assist_kw,
+                        coolant=cool, t_dew_limit_c=t_dew_limit_c,
                     )
                     if (not safe_c) or cost_c >= best_cost:
                         continue
@@ -191,11 +203,12 @@ def optimize_single_hour(
         if best_cfg is not None:
             t0, f0, pc0 = best_cfg
             for dts in (-1.0, -0.5, 0.5, 1.0):
-                ts_p = max(16.0, min(38.0, t0 + dts))
+                ts_p = max(t_lo, min(38.0, t0 + dts))
                 for dff in (-0.05, 0.0, 0.05):
                     ff_p = max(0.65, min(1.30, f0 + dff))
                     cost_c, _pue_c, safe_c, _run, tj_c, th_c = eval_candidate_fast(
-                        platform, ts_p, ff_p, pc0, t_amb_c, t_wb_c, fouling, elec_price_kwh, tes_assist_kw
+                        platform, ts_p, ff_p, pc0, t_amb_c, t_wb_c, fouling, elec_price_kwh, tes_assist_kw,
+                        coolant=cool, t_dew_limit_c=t_dew_limit_c,
                     )
                     if (not safe_c) or cost_c >= best_cost:
                         continue
@@ -213,13 +226,13 @@ def optimize_single_hour(
                         best_cfg = (ts_p, ff_p, pc0)
 
         if best_cfg is None:
-            best_cfg = (16.0, 1.30, 0.90)
-            best_n1 = _check_n1(16.0, 1.30, 0.90)
+            best_cfg = (max(17.0, t_lo), 1.25, 0.90)
+            best_n1 = _check_n1(best_cfg[0], best_cfg[1], best_cfg[2])
 
         st = evaluate_rack_steady(
             platform, t_sup_c=best_cfg[0], flow_frac=best_cfg[1], power_cap_frac=best_cfg[2],
             t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling,
-            elec_price_kwh=elec_price_kwh, tes_assist_kw=tes_assist_kw,
+            elec_price_kwh=elec_price_kwh, tes_assist_kw=tes_assist_kw, coolant=cool,
         )
         surv, pk_j, pk_h = best_n1 if require_n1_survival else _check_n1(st.t_sup_c, st.flow_frac, st.power_cap_frac)
 
@@ -264,11 +277,13 @@ def run_schedule_simulation(
     tes_max_rate_kw_per_rack: float = 28.0,
     tes_rt_efficiency: float = 0.94,
     sign_final_receipt: bool = True,
+    coolant: str | None = None,
 ) -> Dict[str, Any]:
     """Run coupled hourly trajectory (24h or full 8,760h year) with exact TES chilled-water arbitrage."""
     n_hrs = len(hourly_env)
     if n_hrs == 0:
         raise ValueError("hourly_env cannot be empty")
+    cool = coolant or platform.default_coolant
 
     soc = 0.5 * tes_capacity_kwh_per_rack if strategy == "periastra_coolops_mpc" else 0.0
     n1_cache: Dict[Tuple[int, int, int], Tuple[bool, float, float]] = {}
@@ -281,6 +296,7 @@ def run_schedule_simulation(
     tot_eff_pflop_hrs = 0.0
     tot_nominal_pflop_hrs = 0.0
     tot_co2_kg = 0.0
+    tot_water_l = 0.0
     peak_fac_kw = 0.0
     throttle_hours = 0
     n1_fail_hours = 0
@@ -326,6 +342,7 @@ def run_schedule_simulation(
             require_n1_survival=(strategy == "periastra_coolops_mpc"),
             sign_receipt=False,
             n1_margin_cache=n1_cache,
+            coolant=cool,
         )
         st = dec.state
         tot_it_kwh += st.p_it_kw
@@ -336,6 +353,7 @@ def run_schedule_simulation(
         tot_eff_pflop_hrs += st.eff_pflops
         tot_nominal_pflop_hrs += platform.peak_fp8_pflops
         tot_co2_kg += (st.p_facility_total_kw * env.grid_gco2_kwh) / 1000.0
+        tot_water_l += st.water_l_hr
         peak_fac_kw = max(peak_fac_kw, st.p_facility_total_kw)
         if st.throttle_frac < 0.999:
             throttle_hours += 1
@@ -391,6 +409,9 @@ def run_schedule_simulation(
         "effective_total_cost_usd_per_rack": round(tot_elec_usd + throttled_capex_loss_usd, 2),
         "cost_per_eff_pflop_hr_usd": round(cost_per_pflop_hr, 6),
         "co2_metric_tons_per_rack": round(tot_co2_kg / 1000.0, 3),
+        "water_m3_per_rack": round(tot_water_l / 1000.0, 2),
+        "mean_wue_l_kwh": round(tot_water_l / max(1e-9, tot_it_kwh), 4),
+        "coolant": cool,
         "throttle_hours": throttle_hours,
         "n1_fail_hours": n1_fail_hours,
         "max_first_law_error": max_first_law_err,

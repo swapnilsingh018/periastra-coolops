@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "periastra-coolops"
-version = "0.1.0"
-description = "Physics-Exact AI Data-Center Liquid-Cooling, Silicon-Leakage & Grid-TOU Co-Optimizer with Certified N+1 Fault Survival."
+version = "0.2.0"
+description = "Enterprise Physics-Exact AI Data-Center Liquid-Cooling (PG25/Water), Bellman MPC, Telemetry Calibration, Fleet Straggler Prevention & Redfish Safety Engine."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"

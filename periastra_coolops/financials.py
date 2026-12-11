@@ -21,12 +21,15 @@ def run_campus_audit(
     seed: int = 2026,
     tes_capex_usd_per_rack: float = 6_500.0,
     discount_rate: float = 0.08,
+    coolant: str | None = None,
+    water_price_usd_per_m3: float = 2.50,
 ) -> Dict[str, Any]:
-    """Run full 4-strategy coupled physics + financial P&L audit for an AI Data Center campus."""
+    """Run full 4-strategy coupled physics + financial P&L + WUE water audit for an AI Data Center campus."""
     if n_racks < 1 or n_racks > 50_000:
         raise ValueError("n_racks must lie in [1, 50000]")
     t0 = time.perf_counter()
     platform = get_rack_platform(rack_id)
+    cool = coolant or platform.default_coolant
     hub = get_hub(hub_id)
     env = generate_year_profile(hub_id, seed=seed, n_hours=n_hours)
     scale_year = 8760.0 / float(n_hours)
@@ -39,14 +42,17 @@ def run_campus_audit(
             strategy=strat,
             fouling=fouling,
             sign_final_receipt=True,
+            coolant=cool,
         )
         s = sim["summary"]
-        # Annualized campus metrics (including monthly peak demand charges!)
+        # Annualized campus metrics (including monthly peak demand charges + tower water!)
         ann_elec_usd = s["annual_elec_usd_per_rack"] * scale_year * n_racks
         ann_demand_usd = s["peak_facility_kw_per_rack"] * hub.demand_charge_kw_mo * 12.0 * n_racks
         ann_power_bill_usd = ann_elec_usd + ann_demand_usd
+        ann_water_m3 = s["water_m3_per_rack"] * scale_year * n_racks
+        ann_water_usd = ann_water_m3 * water_price_usd_per_m3
         ann_throttle_loss_usd = s["throttled_capex_loss_usd_per_rack"] * scale_year * n_racks
-        ann_effective_cost_usd = ann_power_bill_usd + ann_throttle_loss_usd
+        ann_effective_cost_usd = ann_power_bill_usd + ann_water_usd + ann_throttle_loss_usd
         ann_co2_tons = s["co2_metric_tons_per_rack"] * scale_year * n_racks
         ann_fac_gwh = (s["total_facility_mwh_per_rack"] * scale_year * n_racks) / 1000.0
 
@@ -54,12 +60,16 @@ def run_campus_audit(
             "per_rack": s,
             "campus_annual": {
                 "n_racks": n_racks,
+                "coolant": cool,
                 "campus_it_mw": round((platform.to_dict()["nominal_kw"] * n_racks) / 1000.0, 2),
                 "facility_gwh_yr": round(ann_fac_gwh, 3),
                 "peak_facility_mw": round((s["peak_facility_kw_per_rack"] * n_racks) / 1000.0, 2),
                 "energy_bill_usd_yr": round(ann_elec_usd, 0),
                 "demand_charge_usd_yr": round(ann_demand_usd, 0),
                 "total_power_bill_usd_yr": round(ann_power_bill_usd, 0),
+                "water_m3_yr": round(ann_water_m3, 0),
+                "water_cost_usd_yr": round(ann_water_usd, 0),
+                "mean_wue_l_kwh": s["mean_wue_l_kwh"],
                 "throttled_gpu_capex_loss_usd_yr": round(ann_throttle_loss_usd, 0),
                 "total_economic_cost_usd_yr": round(ann_effective_cost_usd, 0),
                 "co2_metric_tons_yr": round(ann_co2_tons, 1),
@@ -79,12 +89,13 @@ def run_campus_audit(
     peri = results_by_strategy["periastra_coolops_mpc"]["campus_annual"]
 
     power_savings_vs_legacy = leg["total_power_bill_usd_yr"] - peri["total_power_bill_usd_yr"]
+    water_saved_m3_yr = leg["water_m3_yr"] - peri["water_m3_yr"]
     econ_savings_vs_legacy = leg["total_economic_cost_usd_yr"] - peri["total_economic_cost_usd_yr"]
     econ_savings_vs_warm = warm["total_economic_cost_usd_yr"] - peri["total_economic_cost_usd_yr"]
     econ_savings_vs_greedy_pue = pue_ml["total_economic_cost_usd_yr"] - peri["total_economic_cost_usd_yr"]
     co2_saved_vs_legacy = leg["co2_metric_tons_yr"] - peri["co2_metric_tons_yr"]
 
-    # 5-Year NPV of Periastra CoolOps + TES buffer retrofit
+    # 5-Year NPV & IRR of Periastra CoolOps + TES buffer retrofit
     capex_retrofit = tes_capex_usd_per_rack * n_racks
     npv_5yr = -capex_retrofit + sum(
         econ_savings_vs_legacy / ((1.0 + discount_rate) ** yr) for yr in range(1, 6)
@@ -94,15 +105,30 @@ def run_campus_audit(
         if econ_savings_vs_legacy > 0.0
         else None
     )
+    # Bisection solve for 5-year project IRR (%)
+    irr_pct = None
+    if econ_savings_vs_legacy > 0.0 and capex_retrofit > 0.0 and (econ_savings_vs_legacy * 5.0 > capex_retrofit):
+        lo_r, hi_r = 0.0, 5.0
+        for _ in range(40):
+            mid_r = 0.5 * (lo_r + hi_r)
+            v_mid = -capex_retrofit + sum(econ_savings_vs_legacy / ((1.0 + mid_r) ** yr) for yr in range(1, 6))
+            if v_mid > 0.0:
+                lo_r = mid_r
+            else:
+                hi_r = mid_r
+        irr_pct = round(lo_r * 100.0, 1)
 
     executive_roi = {
+        "coolant": cool,
         "power_bill_savings_vs_legacy_usd_yr": round(power_savings_vs_legacy, 0),
+        "water_saved_vs_legacy_m3_yr": round(water_saved_m3_yr, 0),
         "total_economic_savings_vs_legacy_usd_yr": round(econ_savings_vs_legacy, 0),
         "total_economic_savings_vs_ashrae_warm_usd_yr": round(econ_savings_vs_warm, 0),
         "total_economic_savings_vs_greedy_pue_ml_usd_yr": round(econ_savings_vs_greedy_pue, 0),
         "co2_avoided_vs_legacy_tons_yr": round(co2_saved_vs_legacy, 1),
         "tes_retrofit_capex_usd": round(capex_retrofit, 0),
         "five_year_npv_usd": round(npv_5yr, 0),
+        "five_year_irr_pct": irr_pct,
         "simple_payback_months": payback_months,
         "periastra_n1_fail_hours_yr": peri["n1_fail_hours_yr"],
         "ashrae_warm_n1_fail_hours_yr": warm["n1_fail_hours_yr"],
