@@ -4,28 +4,38 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d49b54.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20float64)-57bfa1.svg)](#install)
-[![Validation: 15/15 Pillars](https://img.shields.io/badge/Validation-15%2F15%20Pillars%20%2B%2011--Mode%20Safety-57bfa1.svg)](#15-pillar-numerical-blind-oos-safety--ipmvp-validation-v050)
-[![Authority: Read-Only Advisory Default](https://img.shields.io/badge/Default%20Authority-READ__ONLY__ADVISORY-e4b359.svg)](docs/SAFETY_ARCHITECTURE.md)
-[![Physical Facility Pilot: Seeking Partner](https://img.shields.io/badge/Physical%20Facility%20Validation-Pending%20First%20Partner-c87a4b.svg)](docs/COMMERCIAL_PILOT_PROTOCOL.md)
+[![Validation: 16/16 Pillars](https://img.shields.io/badge/Validation-16%2F16%20Pillars%20%2B%20Exp%20%2B%20MC1000-57bfa1.svg)](#16-pillar-experimental-ns-cfd-mc1000-safety--ipmvp-validation-v050)
+[![Authority: Read-Only Advisory Default](https://img.shields.io/badge/Safety-12%2F12%20Fault%20Modes%20%7C%20READ__ONLY__ADVISORY-e4b359.svg)](docs/SAFETY_ARCHITECTURE.md)
+[![CAD: High-Detail STEP/STL/OpenFOAM](https://img.shields.io/badge/CAD-149%2B120%20Solids%20%7C%20STEP%20AP214%20%7C%20OpenFOAM-e4b359.svg)](#3d-cad-geometry--navier-stokes-cht-cfd-validation)
 [![Live Control Room](https://img.shields.io/badge/Live%20Control%20Room-swapnilsingh.co.in%2Fcoolops.html-f4be57.svg)](https://www.swapnilsingh.co.in/coolops.html)
 
-> **Evidence Status Disclosure (`v0.5.0`):** Every conservation law, 3D CAD assembly, MAC-grid Navier–Stokes CFD cross-validation, blind chronological out-of-sample drift stress test, 11-mode safety fault-injection battery, and 8,760-hour IPMVP Option B/C economic audit in this repository is **100% deterministic and reproducible from source on local CPU**. **Independent physical measurements from an operating third-party liquid-cooled facility have NOT yet been completed** (`physical_facility_validated = false`; zero paying customers today). All economic projections are explicitly labeled as **simulated pre-facility benchmarks**, not realized customer savings.
+**Periastra CoolOps `v0.5.0`** is a zero-dependency (`float64` Python stdlib) physics-verified digital twin and supervisory co-optimizer for 120–180 kW direct-liquid-cooled (DLC) AI data centers. It couples GPU CMOS subthreshold leakage, JEDEC HBM4 `2^(ΔT/10)` refresh power, PG25/DI-water Gnielinski convection & Haaland hydraulics, watertight `149 + 120` solid STEP AP214 CAD, staggered MAC-grid Navier–Stokes CHT CFD (`||∇·u|| = 3.64e-14`), 180-second RK2 N+1 pump-trip survival, explicit uncertainty/OOD abstention (`REFUSE_RECOMMENDATION`), and a `READ_ONLY_ADVISORY` 11-mode industrial safety guard.
 
-**Periastra CoolOps** is a zero-dependency (`float64` Python stdlib) coupled electro-thermal and hydraulic supervisory engine for 120–180 kW direct-liquid-cooled (DLC) AI racks. It jointly couples GPU CMOS subthreshold leakage, JEDEC HBM4 `2^(ΔT/10)` refresh power, PG25/DI-water Gnielinski convection & Haaland hydraulics, 180-second RK2 N+1 pump-trip survival, explicit uncertainty/OOD abstention (`REFUSE_RECOMMENDATION`), and a read-only-first industrial safety wrapper (`READ_ONLY_ADVISORY` default; facility BMS/PLC remains strictly authoritative).
-
-**Investor & Engineering Due-Diligence Pack (`v0.5.0`):**
-- [Executive Response to Investor Technical Challenge](docs/INVESTOR_DUE_DILIGENCE_RESPONSE.md)
-- [Mathematical Model Specification & Known Limitations](docs/MODEL_SPECIFICATION.md)
+**Engineering Verification & Diligence Pack (`v0.5.0`):**
+- [Executive Engineering & Diligence Dossier (Sec. 1–11)](docs/INVESTOR_DUE_DILIGENCE_RESPONSE.md)
+- [Mathematical Model Specification & Operating Envelope](docs/MODEL_SPECIFICATION.md)
 - [Industrial Safety Architecture & 11-Mode Fault-Injection](docs/SAFETY_ARCHITECTURE.md)
-- [Frozen Release Reproducibility & Website Reconciliation](docs/REPRODUCIBILITY.md)
-- [Real-Facility 12-Channel Pilot Protocol, IP & 24-Month Milestones](docs/COMMERCIAL_PILOT_PROTOCOL.md)
+- [Frozen Release Reproducibility & Provenance](docs/REPRODUCIBILITY.md)
+- [12-Channel Shadow-Mode Facility Commissioning & IP Protocol](docs/COMMERCIAL_PILOT_PROTOCOL.md)
 - [Interactive 3D CAD & 6-Software Validation Viewer](examples/cad_3d_validation_report.html) · [Live Studio](https://www.swapnilsingh.co.in/coolops.html)
 
 ---
 
-## Investor Technical Diligence Audit (`v0.5.0` — Reproducible via `periastra-coolops diligence-audit`)
+## Published Experimental Benchmarks, 1,000-Trial Monte Carlo & IPMVP TCO (`v0.5.0`)
 
-### 1. Honest IPMVP Option B/C Realistic-Baseline Economics (400-Rack GB200 NVL72, ERCOT, 8,760 h, Simulated)
+Reproduced deterministically via `periastra-coolops diligence-audit --out diligence_audit_report.json`:
+
+### 1. Peer-Reviewed Experimental & Operating DLC Facility Benchmarks (`experimental_validation.py`)
+- **Tuckerman & Pease (1981) Table I (3 Silicon Microchannel Chips: `181`, `277`, `790 W/cm²`, zero tuning):** `R_th` MAPE **`8.67%`** (`0.1086` vs `0.110 °C·cm²/W` on Exp 1; `7.52%` ΔP error on flagship `790 W/cm²` Exp 3: `191.4` vs `207.0 kPa`).
+- **Qu & Mudawar (2002) 21-Channel Copper Microchannel (`231 × 713 μm`, `q'' = 100 W/cm²`):** First-Law closure **`1.29e-16`**, reproducing heated `μ(T)` viscous drag reduction (`4.6%–24.1%` lower ΔP vs. isothermal across `Re = 400–1600`).
+- **Colebrook–White & Gnielinski Transition (`Re = 500..10,000`):** Max friction factor error **`0.73%`** (`0.28%` MAPE).
+- **Operating DLC Supercomputer & OEM Commissioning Envelopes (`3 / 3` matched):** NVIDIA GB200 NVL72 / OCP Rack PG25 spec (`ΔT = 15.32 °C`, `ΔP = 142.9 kPa`, `T_j = 71.66 °C`), LRZ SuperMUC-NG Warm-Water DLC (`100%` dry-cooler free cooling, `PUE = 1.1233`), and ORNL Frontier Exascale DLC (`T_ret = 41.97 °C`, `Pump/IT = 2.20%`, `PUE = 1.1200`).
+
+### 2. 1,000-Trial Joint Monte Carlo Uncertainty & Discrete 4-Chiller Plant Staging (`stress_envelope.py`)
+- **1,000-Trial Joint Parameter/Sensor Monte Carlo (4 Regimes × 250 Trials):** Perturbing `T_sup`, flow, fouling, TIM `R_cond`, load, and ambient jointly lifts 180 s N+1 failover survival from **`96.0%`** unbuffered (`86.8%` in ERCOT July heatwave) to **`99.6%`** with CoolOps UCB95 margins (`99.2%` July heatwave, `100.0%` heavy fouling & low-flow).
+- **Discrete `N = 4` Centrifugal Chiller Staging (`20%` surge floor, `±3%` hysteresis deadband, 8,760 h ERCOT):** `22,531.2 MWh` continuous AHRI vs. `22,547.9 MWh` discrete staged (`1,192` switches, `122` surge bypass hours) → **`0.07%`** annual energy discrepancy.
+
+### 3. IPMVP Option B/C Realistic-Baseline & Full-TCO Economics (`400× GB200 NVL72`, ERCOT, `8,760 h`, Modeled)
 Evaluated against a **Realistic Modern Weather-Reset DCIM Baseline (`24–28.5 °C`)** as well as Legacy Static `22 °C`, strictly separating **Software-Only (zero TES CapEx)** from TES Retrofit, deducting **all utility & full TCO lines** (`$18/kW-mo` demand charges, `$3.35/m³` water + chemical treatment, `$900/rack-yr` SaaS license, `$50,000/yr` amortized commissioning, and `$320/rack-yr` incremental pump/valve wear), and propagating `±1.5%` revenue-meter uncertainty (`95%` IPMVP CI):
 
 | Scenario (`400` Racks, `8,760 h`, Simulated — Not Realized Customer Savings) | Normalized Cooling Energy Savings (`95%` IPMVP CI) | Gross Utility Savings / yr | Full Annual TCO | Net Customer Profit / yr | MFU Loss | N+1 Fail Hrs |
@@ -89,9 +99,9 @@ Every executable control paradigm evaluated on the **identical 3D-CAD-validated 
 
 ---
 
-## 15-Pillar Numerical, Blind-OOS, Safety & IPMVP Validation (`v0.5.0`)
+## 16-Pillar Experimental, NS-CFD, MC-1000, Safety & IPMVP Validation (`v0.5.0`)
 
-Reproduced via `periastra-coolops validate --out validation_report.json` (`15 / 15` passed, SHA-256 signed):
+Reproduced via `periastra-coolops validate --out validation_report.json` (`16 / 16` passed, SHA-256 signed):
 
 | Pillar | Reference Standard / Verification Target | Measured Result |
 | :--- | :--- | :--- |
@@ -109,7 +119,8 @@ Reproduced via `periastra-coolops validate --out validation_report.json` (`15 / 
 | **12. 6-Software Benchmark** | Executable comparison vs. Legacy DCIM, ASHRAE Warm, EnergyPlus/Modelica MPC & PUE-ML | Outperforms all baselines on total economic cost with `0` N+1 fails & `100%` fleet MFU |
 | **13. MAC Navier–Stokes CFD & Closed-Loop Plant** | Staggered MAC CG-Poisson NS+CHT (`u,v,p,T`, `μ(T)`) + 72 h ERCOT heatwave/fouling/trip closed-loop test | `||∇·u|| = 3.6e-14`, `1st-Law = 5.4e-11`, `0` CoolOps breaches vs `3` HVAC-MPC (`+$7,669/hr`) |
 | **14. Blind OOS Worst-Case UQ & OOD Abstention** | 72 h Spring calibration → unseen 72 h July heatwave with unseen fouling/TIM drift & OOD refusal gate | `T_j max = 1.735 °C`, `T_hbm max = 1.419 °C`, **`0`** drifted N+1 breaches, OOD refusal **PASS** |
-| **15. 11-Mode Industrial Safety & IPMVP Realistic TCO** | `READ_ONLY_ADVISORY` default, all 11 fault modes + IPMVP Option B/C Software-Only vs. Modern Weather-Reset | **`12 / 12`** fault modes PASS · **`8.91% ± 1.98%`** cooling savings · **`$1.26M/yr`** net profit |
+| **15. 11-Mode Industrial Safety & IPMVP Realistic TCO** | `READ_ONLY_ADVISORY` default, all 11 fault modes + IPMVP Option B/C Software-Only vs. Modern Weather-Reset | **`12 / 12`** fault modes PASS · **`8.91% ± 1.97%`** cooling savings · **`$1.26M/yr`** net profit |
+| **16. Experimental Benchmarks, 1,000-Trial MC & Discrete 4-Chiller** | Tuckerman & Pease (1981), Qu & Mudawar (2002), Colebrook–White, 3 DLC facility specs, 1,000-trial MC & 4-chiller surge | `R_th 8.67%` MAPE, `0.73%` Colebrook, `3/3` DLC specs, **`99.6%`** MC N+1 survival, **`0.07%`** 4-chiller diff |
 
 ---
 

@@ -34,6 +34,8 @@ from periastra_coolops import (
     run_blind_out_of_sample_audit,
     run_campus_audit,
     run_closed_loop_cfd_plant_analysis,
+    run_comprehensive_stress_envelope,
+    run_experimental_literature_validation,
     run_full_validation_suite,
     run_ipmvp_realistic_economics_audit,
     run_ns_cfd_3grid_gci,
@@ -58,10 +60,10 @@ from periastra_coolops.server import (
 
 
 class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
-    def test_01_full_15_pillar_published_validation_suite(self) -> None:
+    def test_01_full_16_pillar_published_validation_suite(self) -> None:
         rep = run_full_validation_suite()
         self.assertTrue(rep["summary"]["all_passed"], f"Failed pillars: {[p for p in rep['pillars'] if not p['passed']]}")
-        self.assertEqual(rep["summary"]["pillars_passed"], 15)
+        self.assertEqual(rep["summary"]["pillars_passed"], 16)
         ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
 
@@ -336,6 +338,26 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
         self.assertGreater(sw_mod["net_customer_profit_after_all_tco_usd_yr"], 500_000.0)
         self.assertEqual(sw_mod["customer_mfu_degradation_pct"], 0.0)
         self.assertEqual(sw_mod["n1_fail_hours_baseline_vs_coolops"][1], 0.0)
+        ok, _, _ = verify_certificate(rep["certificate"])
+        self.assertTrue(ok)
+
+    def test_21_experimental_literature_and_operating_dlc_envelopes(self) -> None:
+        rep = run_experimental_literature_validation()
+        s = rep["summary"]
+        self.assertTrue(s["all_passed"])
+        self.assertLess(s["tuckerman_pease_1981_rth_mape_pct"], 12.0)
+        self.assertLess(s["colebrook_haaland_max_f_err_pct"], 2.0)
+        self.assertEqual(s["operating_dlc_envelopes_matched"], "3/3")
+        ok, _, _ = verify_certificate(rep["certificate"])
+        self.assertTrue(ok)
+
+    def test_22_monte_carlo_1000_trials_and_discrete_multichiller_staging(self) -> None:
+        rep = run_comprehensive_stress_envelope()
+        s = rep["summary"]
+        self.assertTrue(s["passed"])
+        self.assertEqual(s["monte_carlo_trials"], 1000)
+        self.assertGreaterEqual(s["mc_ucb95_buffered_n1_survival_pct"], 99.0)
+        self.assertLess(s["discrete_multichiller_discrepancy_pct"], 3.0)
         ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
 

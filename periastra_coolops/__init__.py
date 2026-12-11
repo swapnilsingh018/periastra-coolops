@@ -36,6 +36,7 @@ from .climates import (
 )
 from .closed_loop_analysis import run_closed_loop_cfd_plant_analysis
 from .economics_mv import run_ipmvp_realistic_economics_audit
+from .experimental_validation import run_experimental_literature_validation
 from .financials import run_campus_audit, run_global_matrix_benchmark
 from .fleet import CDUZoneConfig, build_heterogeneous_cluster, optimize_heterogeneous_fleet
 from .hardware import RACK_PLATFORMS, RackPlatform, get_rack_platform, list_rack_platforms
@@ -66,6 +67,11 @@ from .safety_suite import (
     run_11_mode_safety_fault_injection,
 )
 from .software_benchmark import run_software_comparison_benchmark
+from .stress_envelope import (
+    run_comprehensive_stress_envelope,
+    run_discrete_multichiller_staging_check,
+    run_monte_carlo_joint_uncertainty,
+)
 from .thermophysics import (
     SUPPORTED_COOLANTS,
     FluidProperties,
@@ -155,9 +161,13 @@ __all__ = [
     "run_blind_out_of_sample_audit",
     "run_campus_audit",
     "run_closed_loop_cfd_plant_analysis",
+    "run_comprehensive_stress_envelope",
+    "run_discrete_multichiller_staging_check",
+    "run_experimental_literature_validation",
     "run_full_validation_suite",
     "run_global_matrix_benchmark",
     "run_ipmvp_realistic_economics_audit",
+    "run_monte_carlo_joint_uncertainty",
     "run_ns_cfd_3grid_gci",
     "run_schedule_simulation",
     "run_shadow_mode_replay",

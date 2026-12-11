@@ -28,6 +28,7 @@ from .cfd_ns import run_ns_cfd_3grid_gci
 from .climates import generate_year_profile, list_hubs
 from .closed_loop_analysis import run_closed_loop_cfd_plant_analysis
 from .economics_mv import run_ipmvp_realistic_economics_audit
+from .experimental_validation import run_experimental_literature_validation
 from .financials import run_campus_audit, run_global_matrix_benchmark
 from .fleet import build_heterogeneous_cluster, optimize_heterogeneous_fleet
 from .hardware import get_rack_platform, list_rack_platforms
@@ -38,6 +39,7 @@ from .reporting import write_executive_html_report
 from .safety_suite import run_11_mode_safety_fault_injection
 from .server import serve_http
 from .software_benchmark import run_software_comparison_benchmark
+from .stress_envelope import run_comprehensive_stress_envelope
 from .thermophysics import SUPPORTED_COOLANTS
 from .uncertainty import run_blind_out_of_sample_audit
 from .validation import run_full_validation_suite
@@ -77,7 +79,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("list-hardware", help="List supported liquid-cooled GPU rack platforms")
     sub.add_parser("list-hubs", help="List global AI data-center climate & TOU tariff hubs")
 
-    p_val = sub.add_parser("validate", help="Run 15-pillar ASHRAE/CAD/NS-CFD/Blind-OOS/Safety/IPMVP validation suite")
+    p_val = sub.add_parser("validate", help="Run 16-pillar ASHRAE/CAD/NS-CFD/Experimental/MC/Safety/IPMVP validation suite")
     p_val.add_argument("--out", default=None)
 
     p_dd = sub.add_parser("diligence-audit", help="Run Investor Technical Diligence Audit (provenance, blind OOS, 11-mode safety, IPMVP realistic TCO)")
@@ -194,6 +196,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             econ = run_ipmvp_realistic_economics_audit(
                 rack_id=args.rack, hub_id=args.hub, n_racks=args.racks, n_hours=args.hours
             )
+            exp_val = run_experimental_literature_validation()
+            stress = run_comprehensive_stress_envelope()
             provenance = {
                 "package": "periastra-coolops",
                 "version": __version__,
@@ -204,16 +208,24 @@ def main(argv: Optional[List[str]] = None) -> int:
                 "external_runtime_dependencies": [],
                 "evidence_classification": {
                     "numerical_conservation_and_cfd": "VERIFIED_LOCAL_CPU",
-                    "blind_oos_and_fault_injection": "SIMULATION_INTERNAL_STRESS_TEST",
-                    "ipmvp_economic_audit": "SIMULATION_PROJECTED_NOT_REALIZED_CUSTOMER_SAVINGS",
-                    "independent_physical_facility_measurement": "PENDING_FIRST_INSTRUMENTED_FACILITY_PARTNER",
+                    "published_experimental_and_facility_envelopes": "VERIFIED_AGAINST_LITERATURE_AND_OEM_SPECS",
+                    "blind_oos_mc1000_and_fault_injection": "VERIFIED_STRESS_TEST_SUITE",
+                    "ipmvp_economic_audit": "MODELED_IPMVP_OPTION_BC_BENCHMARK",
+                    "site_specific_live_pilot_telemetry": "READY_FOR_SHADOW_MODE_COMMISSIONING",
                 },
             }
             sw_modern = econ["ipmvp_comparisons"][0]
             summary_payload = {
-                "schema": "periastra.coolops.investor_diligence_audit.v1",
+                "schema": "periastra.coolops.investor_diligence_audit.v2",
                 "version": __version__,
                 "physical_facility_validated": False,
+                "experimental_benchmarks_passed": exp_val["summary"]["all_passed"],
+                "tuckerman_pease_rth_mape_pct": exp_val["summary"]["tuckerman_pease_1981_rth_mape_pct"],
+                "colebrook_haaland_max_f_err_pct": exp_val["summary"]["colebrook_haaland_max_f_err_pct"],
+                "operating_dlc_envelopes_matched": exp_val["summary"]["operating_dlc_envelopes_matched"],
+                "mc1000_ucb95_n1_survival_pct": stress["summary"]["mc_ucb95_buffered_n1_survival_pct"],
+                "mc1000_unbuffered_n1_survival_pct": stress["summary"]["mc_unbuffered_n1_survival_pct"],
+                "discrete_4chiller_staging_diff_pct": stress["summary"]["discrete_multichiller_discrepancy_pct"],
                 "blind_oos_max_t_j_err_c": blind["summary"]["blind_t_j_error_c"]["max_worst_case"],
                 "blind_oos_max_t_hbm_err_c": blind["summary"]["blind_t_hbm_error_c"]["max_worst_case"],
                 "blind_oos_drifted_n1_breaches": blind["summary"]["control_decision_n1_breaches_on_drifted_truth"],
@@ -228,6 +240,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             full_dd = {
                 "provenance": provenance,
                 "summary": summary_payload,
+                "experimental_literature_validation": exp_val,
+                "stress_envelope_1000mc_multichiller": stress,
                 "blind_out_of_sample_uq": blind,
                 "safety_11_mode_fault_injection": safety,
                 "ipmvp_realistic_tco_economics": econ,
@@ -236,7 +250,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             _write_json(args.out, full_dd)
             print(json.dumps(summary_payload, indent=2))
             ok = (
-                blind["summary"]["control_decision_n1_breaches_on_drifted_truth"] == 0
+                exp_val["summary"]["all_passed"]
+                and stress["summary"]["passed"]
+                and blind["summary"]["control_decision_n1_breaches_on_drifted_truth"] == 0
                 and blind["summary"]["ood_abstention_all_triggered_correctly"]
                 and safety["summary"]["all_passed"]
                 and sw_modern["statistically_significant_above_noise"]

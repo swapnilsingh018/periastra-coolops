@@ -1,9 +1,9 @@
 {
   "summary": {
-    "schema": "periastra.coolops.validation.v5",
-    "wall_seconds": 50.533,
-    "pillars_passed": 15,
-    "pillars_total": 15,
+    "schema": "periastra.coolops.validation.v6",
+    "wall_seconds": 48.254,
+    "pillars_passed": 16,
+    "pillars_total": 16,
     "all_passed": true
   },
   "pillars": [
@@ -122,7 +122,7 @@
         "fvm3d_mae_t_j_c": 1.369,
         "fvm3d_mae_t_ret_c": 0.354,
         "fvm3d_r2_t_j": 0.82376,
-        "speedup_vs_3d_fvm": 21764.5
+        "speedup_vs_3d_fvm": 22584.7
       }
     },
     {
@@ -178,14 +178,26 @@
         ],
         "sw_only_vs_modern_net_profit_usd_yr": 1261885.0
       }
+    },
+    {
+      "pillar": "16_experimental_benchmarks_1000mc_and_discrete_chiller",
+      "passed": true,
+      "metrics": {
+        "tuckerman_pease_1981_rth_mape_pct": 8.67,
+        "colebrook_haaland_max_f_err_pct": 0.73,
+        "operating_dlc_envelopes_matched": "3/3",
+        "mc1000_ucb95_n1_survival_pct": 99.6,
+        "mc1000_unbuffered_n1_survival_pct": 96.0,
+        "discrete_4chiller_discrepancy_pct": 0.07
+      }
     }
   ],
   "certificate": {
-    "schema": "periastra.coolops.validation.v5",
-    "wall_seconds": 50.533,
-    "pillars_passed": 15,
-    "pillars_total": 15,
+    "schema": "periastra.coolops.validation.v6",
+    "wall_seconds": 48.254,
+    "pillars_passed": 16,
+    "pillars_total": 16,
     "all_passed": true,
-    "sha256": "382e1b3d5c4ee7f92e0094e7b3b0514d259dffffc985bcb1e7896bc66cfe7adf"
+    "sha256": "ab69dbbdd6851147d50b864dec93f3367fc0a7b4b39ffb345fa78b954c01fb49"
   }
 }

@@ -474,9 +474,31 @@ def run_full_validation_suite() -> Dict[str, Any]:
         },
     })
 
+    # ------------------------------------------------------------------
+    # Pillar 16: Published Experimental Benchmarks, 1,000-Trial MC & Discrete 4-Chiller Plant
+    # ------------------------------------------------------------------
+    from .experimental_validation import run_experimental_literature_validation
+    from .stress_envelope import run_comprehensive_stress_envelope
+
+    exp_s = run_experimental_literature_validation()["summary"]
+    str_s = run_comprehensive_stress_envelope()["summary"]
+    p16_pass = bool(exp_s["all_passed"] and str_s["passed"])
+    pillars.append({
+        "pillar": "16_experimental_benchmarks_1000mc_and_discrete_chiller",
+        "passed": p16_pass,
+        "metrics": {
+            "tuckerman_pease_1981_rth_mape_pct": exp_s["tuckerman_pease_1981_rth_mape_pct"],
+            "colebrook_haaland_max_f_err_pct": exp_s["colebrook_haaland_max_f_err_pct"],
+            "operating_dlc_envelopes_matched": exp_s["operating_dlc_envelopes_matched"],
+            "mc1000_ucb95_n1_survival_pct": str_s["mc_ucb95_buffered_n1_survival_pct"],
+            "mc1000_unbuffered_n1_survival_pct": str_s["mc_unbuffered_n1_survival_pct"],
+            "discrete_4chiller_discrepancy_pct": str_s["discrete_multichiller_discrepancy_pct"],
+        },
+    })
+
     n_passed = sum(1 for p in pillars if p["passed"])
     summary = {
-        "schema": "periastra.coolops.validation.v5",
+        "schema": "periastra.coolops.validation.v6",
         "wall_seconds": round(time.perf_counter() - t0, 3),
         "pillars_passed": n_passed,
         "pillars_total": len(pillars),
