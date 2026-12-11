@@ -1,9 +1,9 @@
 {
   "summary": {
-    "schema": "periastra.coolops.validation.v4",
-    "wall_seconds": 37.256,
-    "pillars_passed": 13,
-    "pillars_total": 13,
+    "schema": "periastra.coolops.validation.v5",
+    "wall_seconds": 50.533,
+    "pillars_passed": 15,
+    "pillars_total": 15,
     "all_passed": true
   },
   "pillars": [
@@ -122,7 +122,7 @@
         "fvm3d_mae_t_j_c": 1.369,
         "fvm3d_mae_t_ret_c": 0.354,
         "fvm3d_r2_t_j": 0.82376,
-        "speedup_vs_3d_fvm": 21674.0
+        "speedup_vs_3d_fvm": 21764.5
       }
     },
     {
@@ -151,14 +151,41 @@
         "closed_loop_sysid_err": 0.0028,
         "closed_loop_vs_hvac_mpc_usd_hr": 7668.73
       }
+    },
+    {
+      "pillar": "14_blind_oos_worst_case_uq_and_ood_abstention",
+      "passed": true,
+      "metrics": {
+        "blind_t_j_mae_c": 0.582,
+        "blind_t_j_max_worst_case_c": 1.735,
+        "blind_t_hbm_max_worst_case_c": 1.419,
+        "blind_p_fac_max_err_pct": 2.415,
+        "drifted_truth_n1_breaches": 0,
+        "ood_abstention_passed": true
+      }
+    },
+    {
+      "pillar": "15_industrial_11_mode_safety_and_ipmvp_realistic_tco",
+      "passed": true,
+      "metrics": {
+        "safety_modes_passed": 12,
+        "safety_modes_total": 12,
+        "default_authority": "READ_ONLY_ADVISORY",
+        "sw_only_vs_modern_cooling_savings_pct": 8.91,
+        "sw_only_vs_modern_ci95_pct": [
+          6.93,
+          10.88
+        ],
+        "sw_only_vs_modern_net_profit_usd_yr": 1261885.0
+      }
     }
   ],
   "certificate": {
-    "schema": "periastra.coolops.validation.v4",
-    "wall_seconds": 37.256,
-    "pillars_passed": 13,
-    "pillars_total": 13,
+    "schema": "periastra.coolops.validation.v5",
+    "wall_seconds": 50.533,
+    "pillars_passed": 15,
+    "pillars_total": 15,
     "all_passed": true,
-    "sha256": "56efeb735048bfc4966764dda19bc3c1fb2d501766429e66cc8bb6d2275b953f"
+    "sha256": "382e1b3d5c4ee7f92e0094e7b3b0514d259dffffc985bcb1e7896bc66cfe7adf"
   }
 }

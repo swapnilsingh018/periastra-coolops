@@ -1,0 +1,487 @@
+{
+  "provenance": {
+    "package": "periastra-coolops",
+    "version": "0.5.0",
+    "git_commit": "05775c7",
+    "python_version": "3.14.5",
+    "os": "Windows 11",
+    "machine": "AMD64",
+    "external_runtime_dependencies": [],
+    "evidence_classification": {
+      "numerical_conservation_and_cfd": "VERIFIED_LOCAL_CPU",
+      "blind_oos_and_fault_injection": "SIMULATION_INTERNAL_STRESS_TEST",
+      "ipmvp_economic_audit": "SIMULATION_PROJECTED_NOT_REALIZED_CUSTOMER_SAVINGS",
+      "independent_physical_facility_measurement": "PENDING_FIRST_INSTRUMENTED_FACILITY_PARTNER"
+    }
+  },
+  "summary": {
+    "schema": "periastra.coolops.investor_diligence_audit.v1",
+    "version": "0.5.0",
+    "physical_facility_validated": false,
+    "blind_oos_max_t_j_err_c": 1.735,
+    "blind_oos_max_t_hbm_err_c": 1.419,
+    "blind_oos_drifted_n1_breaches": 0,
+    "ood_abstention_passed": true,
+    "safety_fault_modes_passed": 12,
+    "safety_fault_modes_total": 12,
+    "default_authority_mode": "READ_ONLY_ADVISORY",
+    "sw_only_vs_modern_dcim_cooling_savings_pct": 8.91,
+    "sw_only_vs_modern_dcim_ci95_pct": [
+      6.93,
+      10.88
+    ],
+    "sw_only_vs_modern_dcim_net_profit_usd_yr": 1261885.0
+  },
+  "blind_out_of_sample_uq": {
+    "summary": {
+      "schema": "periastra.coolops.blind_oos_uq.v1",
+      "evidence_tier": "SIMULATION_BLIND_OOS_STRESS_TEST (Physical Facility Data Pending Partner)",
+      "calibration_window_hours": 72,
+      "blind_test_window_hours": 72,
+      "identified_fouling": 0.2175,
+      "true_calibration_fouling": 0.22,
+      "blind_t_j_error_c": {
+        "mae": 0.582,
+        "rmse": 0.725,
+        "p95": 1.555,
+        "p99": 1.735,
+        "max_worst_case": 1.735
+      },
+      "blind_t_hbm_error_c": {
+        "mae": 0.564,
+        "rmse": 0.676,
+        "p95": 1.258,
+        "p99": 1.419,
+        "max_worst_case": 1.419
+      },
+      "blind_t_out_error_c": {
+        "mae": 0.177,
+        "rmse": 0.234,
+        "p95": 0.473,
+        "p99": 0.731,
+        "max_worst_case": 0.731
+      },
+      "blind_dp_error_kpa": {
+        "mae": 3.115,
+        "rmse": 3.993,
+        "p95": 7.342,
+        "p99": 13.314,
+        "max_worst_case": 13.314
+      },
+      "blind_p_facility_error_pct": {
+        "mae": 0.796,
+        "rmse": 1.019,
+        "p95": 2.087,
+        "p99": 2.415,
+        "max_worst_case": 2.415
+      },
+      "control_decision_n1_breaches_on_drifted_truth": 0,
+      "ood_abstention_all_triggered_correctly": true
+    },
+    "ood_checks": {
+      "in_distribution_nominal": {
+        "decision": "ALLOW_ADVISORY_RECOMMENDATION",
+        "abstain": false,
+        "reasons": [],
+        "uq_bounds": {
+          "nominal_t_j_c": 69.222,
+          "nominal_t_hbm_c": 72.035,
+          "sigma_t_j_c": 1.068,
+          "sigma_t_hbm_c": 1.098,
+          "ucb95_t_j_c": 70.979,
+          "ucb99_t_j_c": 71.707,
+          "ucb95_t_hbm_c": 73.842,
+          "ucb99_t_hbm_c": 74.59,
+          "ucb95_n1_peak_t_hbm_c": 84.735,
+          "ucb95_n1_survived": true,
+          "ucb95_hbm_headroom_c": 0.265
+        }
+      },
+      "ood_extreme_fouling_60pct": {
+        "decision": "REFUSE_RECOMMENDATION",
+        "abstain": true,
+        "reasons": [
+          "OOD_FOULING_OUTSIDE_CALIBRATED_[0.0,0.45]",
+          "UCB95_N1_MARGIN_INSUFFICIENT (peak 96.775 C)"
+        ],
+        "uq_bounds": {
+          "nominal_t_j_c": 77.676,
+          "nominal_t_hbm_c": 80.975,
+          "sigma_t_j_c": 1.202,
+          "sigma_t_hbm_c": 1.245,
+          "ucb95_t_j_c": 79.653,
+          "ucb99_t_j_c": 80.471,
+          "ucb95_t_hbm_c": 83.023,
+          "ucb99_t_hbm_c": 83.871,
+          "ucb95_n1_peak_t_hbm_c": 96.775,
+          "ucb95_n1_survived": false,
+          "ucb95_hbm_headroom_c": -11.775
+        }
+      },
+      "ood_physics_residual_4c_drift": {
+        "decision": "REFUSE_RECOMMENDATION",
+        "abstain": true,
+        "reasons": [
+          "PHYSICS_RESIDUAL_TJ_EXCEEDED_3SIGMA (6.89 C)",
+          "UCB95_N1_MARGIN_INSUFFICIENT (peak 86.915 C)"
+        ],
+        "uq_bounds": {
+          "nominal_t_j_c": 70.607,
+          "nominal_t_hbm_c": 73.506,
+          "sigma_t_j_c": 1.099,
+          "sigma_t_hbm_c": 1.132,
+          "ucb95_t_j_c": 72.415,
+          "ucb99_t_j_c": 73.163,
+          "ucb95_t_hbm_c": 75.369,
+          "ucb99_t_hbm_c": 76.14,
+          "ucb95_n1_peak_t_hbm_c": 86.915,
+          "ucb95_n1_survived": false,
+          "ucb95_hbm_headroom_c": -1.915
+        }
+      },
+      "ood_active_cdu_alarm": {
+        "decision": "REFUSE_RECOMMENDATION",
+        "abstain": true,
+        "reasons": [
+          "ACTIVE_FACILITY_ALARM_CODE_402",
+          "UCB95_N1_MARGIN_INSUFFICIENT (peak 86.463 C)"
+        ],
+        "uq_bounds": {
+          "nominal_t_j_c": 70.268,
+          "nominal_t_hbm_c": 73.141,
+          "sigma_t_j_c": 1.095,
+          "sigma_t_hbm_c": 1.127,
+          "ucb95_t_j_c": 72.069,
+          "ucb99_t_j_c": 72.814,
+          "ucb95_t_hbm_c": 74.995,
+          "ucb99_t_hbm_c": 75.763,
+          "ucb95_n1_peak_t_hbm_c": 86.463,
+          "ucb95_n1_survived": false,
+          "ucb95_hbm_headroom_c": -1.463
+        }
+      }
+    },
+    "certificate": {
+      "schema": "periastra.coolops.blind_oos_uq.v1",
+      "evidence_tier": "SIMULATION_BLIND_OOS_STRESS_TEST (Physical Facility Data Pending Partner)",
+      "calibration_window_hours": 72,
+      "blind_test_window_hours": 72,
+      "identified_fouling": 0.2175,
+      "true_calibration_fouling": 0.22,
+      "blind_t_j_error_c": {
+        "mae": 0.582,
+        "rmse": 0.725,
+        "p95": 1.555,
+        "p99": 1.735,
+        "max_worst_case": 1.735
+      },
+      "blind_t_hbm_error_c": {
+        "mae": 0.564,
+        "rmse": 0.676,
+        "p95": 1.258,
+        "p99": 1.419,
+        "max_worst_case": 1.419
+      },
+      "blind_t_out_error_c": {
+        "mae": 0.177,
+        "rmse": 0.234,
+        "p95": 0.473,
+        "p99": 0.731,
+        "max_worst_case": 0.731
+      },
+      "blind_dp_error_kpa": {
+        "mae": 3.115,
+        "rmse": 3.993,
+        "p95": 7.342,
+        "p99": 13.314,
+        "max_worst_case": 13.314
+      },
+      "blind_p_facility_error_pct": {
+        "mae": 0.796,
+        "rmse": 1.019,
+        "p95": 2.087,
+        "p99": 2.415,
+        "max_worst_case": 2.415
+      },
+      "control_decision_n1_breaches_on_drifted_truth": 0,
+      "ood_abstention_all_triggered_correctly": true,
+      "sha256": "ce80f2a0605ac96fa6e3de54a2b6564d89fca6bd8d3f128605a3e82b186929ea"
+    }
+  },
+  "safety_11_mode_fault_injection": {
+    "summary": {
+      "schema": "periastra.coolops.safety_fault_injection.v1",
+      "modes_passed": 12,
+      "modes_total": 12,
+      "all_passed": true,
+      "default_authority": "READ_ONLY_ADVISORY"
+    },
+    "cases": [
+      {
+        "fault_mode": "00_default_read_only_advisory_authority",
+        "passed": true,
+        "result_mode": "READ_ONLY_ADVISORY_ONLY"
+      },
+      {
+        "fault_mode": "01_cdu_pump_failure_1of3_and_2of3",
+        "passed": true,
+        "result_mode": "BOUNDED_SUPERVISORY_ACTIVE / FAILSAFE_MULTI_PUMP_LOSS"
+      },
+      {
+        "fault_mode": "02_sensor_nan_and_4.5c_drift",
+        "passed": true,
+        "result_mode": "FAILSAFE_SENSOR_FAULT / REFUSE_RECOMMENDATION_OOD_OR_DRIFT"
+      },
+      {
+        "fault_mode": "03_stuck_control_valve",
+        "passed": true,
+        "result_mode": "FAILSAFE_STUCK_VALVE"
+      },
+      {
+        "fault_mode": "04_blocked_coolant_pathway",
+        "passed": true,
+        "result_mode": "FAILSAFE_BLOCKED_PATHWAY"
+      },
+      {
+        "fault_mode": "05_cdu_or_chiller_failure",
+        "passed": true,
+        "result_mode": "FAILSAFE_CHILLER_LOSS"
+      },
+      {
+        "fault_mode": "06_communication_watchdog_timeout",
+        "passed": true,
+        "result_mode": "FAILSAFE_COMM_TIMEOUT"
+      },
+      {
+        "fault_mode": "07_unexpected_it_load_step_clamp",
+        "passed": true,
+        "result_mode": "BOUNDED_SUPERVISORY_ACTIVE"
+      },
+      {
+        "fault_mode": "08_abnormal_thermal_and_dewpoint",
+        "passed": true,
+        "result_mode": "FAILSAFE_THERMAL_OVERRIDE / T=16.41C"
+      },
+      {
+        "fault_mode": "09_model_uncertainty_ood_refusal",
+        "passed": true,
+        "result_mode": "REFUSE_RECOMMENDATION_OOD_OR_DRIFT"
+      },
+      {
+        "fault_mode": "10_controller_oscillation_lockout",
+        "passed": true,
+        "result_mode": "OSCILLATION_LOCKOUT_HOLD"
+      },
+      {
+        "fault_mode": "11_power_or_network_loss_passthrough",
+        "passed": true,
+        "result_mode": "FAILSAFE_BMS_PASSTHROUGH"
+      }
+    ],
+    "certificate": {
+      "schema": "periastra.coolops.safety_fault_injection.v1",
+      "modes_passed": 12,
+      "modes_total": 12,
+      "all_passed": true,
+      "default_authority": "READ_ONLY_ADVISORY",
+      "sha256": "55ab356abe9dd11ecfbd9a22252001bc8a67e5a5834d5314848d59f9fec02b32"
+    }
+  },
+  "ipmvp_realistic_tco_economics": {
+    "summary": {
+      "schema": "periastra.coolops.ipmvp_mv_economics.v1",
+      "evidence_tier": "SIMULATED_IPMVP_PROJECTION (Requires Physical Facility M&V Pilot to Confirm)",
+      "campus": "400x gb200_nvl72 (ercot_west_tx, PG25, 15% fouling)",
+      "tco_assumptions": {
+        "water_plus_chemical_treatment_usd_m3": 3.35,
+        "software_saas_usd_rack_yr": 900.0,
+        "incremental_wear_maint_usd_rack_yr": 320.0,
+        "commissioning_amortized_usd_yr": 50000.0,
+        "ipmvp_95pct_meter_uncertainty_band_pct": 1.97
+      },
+      "sw_only_vs_modern_dcim_cool_sav_pct": 8.91,
+      "sw_only_vs_modern_dcim_net_tco_usd_yr": 1261885.0,
+      "tes_vs_modern_dcim_cool_sav_pct": 8.4,
+      "tes_vs_modern_dcim_net_tco_usd_yr": 1296731.0,
+      "sw_only_vs_legacy_cool_sav_pct": 20.22,
+      "sw_only_vs_legacy_net_tco_usd_yr": 1599803.0
+    },
+    "baselines_and_deployments": {
+      "modern_weather_reset_dcim": {
+        "cooling_mwh_yr": 48379.49,
+        "it_mwh_yr": 429567.04,
+        "facility_mwh_yr": 498020.24,
+        "peak_facility_mw": 63.86,
+        "energy_bill_usd_yr": 52956930.0,
+        "demand_charge_usd_yr": 11110874.0,
+        "water_m3_yr": 215579.0,
+        "water_and_chem_usd_yr": 722188.0,
+        "throttle_capex_burn_usd_yr": 0.0,
+        "total_opex_usd_yr": 64789992.0,
+        "mean_pue": 1.1594,
+        "mean_mfu_pct": 100.0,
+        "n1_fail_hours_yr": 4213.0
+      },
+      "legacy_static_22c": {
+        "cooling_mwh_yr": 54372.03,
+        "it_mwh_yr": 422803.4,
+        "facility_mwh_yr": 497216.8,
+        "peak_facility_mw": 64.29,
+        "energy_bill_usd_yr": 52961180.0,
+        "demand_charge_usd_yr": 11185903.0,
+        "water_m3_yr": 292784.0,
+        "water_and_chem_usd_yr": 980826.0,
+        "throttle_capex_burn_usd_yr": 0.0,
+        "extra_tco_and_wear_usd_yr": 0.0,
+        "total_opex_usd_yr": 65127910.0,
+        "mean_pue": 1.176,
+        "mean_mfu_pct": 100.0,
+        "n1_fail_hours_yr": 0.0
+      },
+      "coolops_software_only_full_tco": {
+        "cooling_mwh_yr": 43413.22,
+        "it_mwh_yr": 423167.2,
+        "facility_mwh_yr": 486176.8,
+        "peak_facility_mw": 62.1,
+        "energy_bill_usd_yr": 51772440.0,
+        "demand_charge_usd_yr": 10805818.0,
+        "water_m3_yr": 122940.0,
+        "water_and_chem_usd_yr": 411849.0,
+        "throttle_capex_burn_usd_yr": 0.0,
+        "extra_tco_and_wear_usd_yr": 538000.0,
+        "total_opex_usd_yr": 63528107.0,
+        "mean_pue": 1.1489,
+        "mean_mfu_pct": 100.0,
+        "n1_fail_hours_yr": 0.0
+      },
+      "coolops_tes_retrofit_full_tco": {
+        "cooling_mwh_yr": 43616.79,
+        "it_mwh_yr": 422778.6,
+        "facility_mwh_yr": 485984.0,
+        "peak_facility_mw": 61.52,
+        "energy_bill_usd_yr": 51453244.0,
+        "demand_charge_usd_yr": 10705246.0,
+        "water_m3_yr": 126968.0,
+        "water_and_chem_usd_yr": 425343.0,
+        "throttle_capex_burn_usd_yr": 0.0,
+        "extra_tco_and_wear_usd_yr": 909429.0,
+        "total_opex_usd_yr": 63493261.0,
+        "mean_pue": 1.1495,
+        "mean_mfu_pct": 100.0,
+        "n1_fail_hours_yr": 0.0
+      }
+    },
+    "ipmvp_comparisons": [
+      {
+        "comparison": "CoolOps Software-Only vs Modern Weather-Reset DCIM",
+        "normalized_cooling_energy_savings_pct": 8.91,
+        "ipmvp_95pct_ci_pct": [
+          6.93,
+          10.88
+        ],
+        "statistically_significant_above_noise": true,
+        "meets_investor_5_to_10_pct_target": true,
+        "gross_utility_savings_usd_yr": 1799885.0,
+        "annual_software_maint_and_capex_tco_usd_yr": 538000.0,
+        "net_customer_profit_after_all_tco_usd_yr": 1261885.0,
+        "customer_mfu_degradation_pct": 0.0,
+        "n1_fail_hours_baseline_vs_coolops": [
+          4213.0,
+          0.0
+        ]
+      },
+      {
+        "comparison": "CoolOps + TES Retrofit vs Modern Weather-Reset DCIM",
+        "normalized_cooling_energy_savings_pct": 8.4,
+        "ipmvp_95pct_ci_pct": [
+          6.42,
+          10.37
+        ],
+        "statistically_significant_above_noise": true,
+        "meets_investor_5_to_10_pct_target": true,
+        "gross_utility_savings_usd_yr": 2206160.0,
+        "annual_software_maint_and_capex_tco_usd_yr": 909429.0,
+        "net_customer_profit_after_all_tco_usd_yr": 1296731.0,
+        "customer_mfu_degradation_pct": 0.0,
+        "n1_fail_hours_baseline_vs_coolops": [
+          4213.0,
+          0.0
+        ]
+      },
+      {
+        "comparison": "CoolOps Software-Only vs Legacy Static 22C Chiller",
+        "normalized_cooling_energy_savings_pct": 20.22,
+        "ipmvp_95pct_ci_pct": [
+          18.25,
+          22.2
+        ],
+        "statistically_significant_above_noise": true,
+        "meets_investor_5_to_10_pct_target": true,
+        "gross_utility_savings_usd_yr": 2137803.0,
+        "annual_software_maint_and_capex_tco_usd_yr": 538000.0,
+        "net_customer_profit_after_all_tco_usd_yr": 1599803.0,
+        "customer_mfu_degradation_pct": 0.0,
+        "n1_fail_hours_baseline_vs_coolops": [
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "comparison": "CoolOps + TES Retrofit vs Legacy Static 22C Chiller",
+        "normalized_cooling_energy_savings_pct": 19.78,
+        "ipmvp_95pct_ci_pct": [
+          17.8,
+          21.75
+        ],
+        "statistically_significant_above_noise": true,
+        "meets_investor_5_to_10_pct_target": true,
+        "gross_utility_savings_usd_yr": 2544078.0,
+        "annual_software_maint_and_capex_tco_usd_yr": 909429.0,
+        "net_customer_profit_after_all_tco_usd_yr": 1634649.0,
+        "customer_mfu_degradation_pct": 0.0,
+        "n1_fail_hours_baseline_vs_coolops": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "certificate": {
+      "schema": "periastra.coolops.ipmvp_mv_economics.v1",
+      "evidence_tier": "SIMULATED_IPMVP_PROJECTION (Requires Physical Facility M&V Pilot to Confirm)",
+      "campus": "400x gb200_nvl72 (ercot_west_tx, PG25, 15% fouling)",
+      "tco_assumptions": {
+        "water_plus_chemical_treatment_usd_m3": 3.35,
+        "software_saas_usd_rack_yr": 900.0,
+        "incremental_wear_maint_usd_rack_yr": 320.0,
+        "commissioning_amortized_usd_yr": 50000.0,
+        "ipmvp_95pct_meter_uncertainty_band_pct": 1.97
+      },
+      "sw_only_vs_modern_dcim_cool_sav_pct": 8.91,
+      "sw_only_vs_modern_dcim_net_tco_usd_yr": 1261885.0,
+      "tes_vs_modern_dcim_cool_sav_pct": 8.4,
+      "tes_vs_modern_dcim_net_tco_usd_yr": 1296731.0,
+      "sw_only_vs_legacy_cool_sav_pct": 20.22,
+      "sw_only_vs_legacy_net_tco_usd_yr": 1599803.0,
+      "sha256": "0739b2942549e72648b0e0f5d6451d79f279e54b2b7f9ef758d1a437a77c4431"
+    }
+  },
+  "certificate": {
+    "schema": "periastra.coolops.investor_diligence_audit.v1",
+    "version": "0.5.0",
+    "physical_facility_validated": false,
+    "blind_oos_max_t_j_err_c": 1.735,
+    "blind_oos_max_t_hbm_err_c": 1.419,
+    "blind_oos_drifted_n1_breaches": 0,
+    "ood_abstention_passed": true,
+    "safety_fault_modes_passed": 12,
+    "safety_fault_modes_total": 12,
+    "default_authority_mode": "READ_ONLY_ADVISORY",
+    "sw_only_vs_modern_dcim_cooling_savings_pct": 8.91,
+    "sw_only_vs_modern_dcim_ci95_pct": [
+      6.93,
+      10.88
+    ],
+    "sw_only_vs_modern_dcim_net_profit_usd_yr": 1261885.0,
+    "sha256": "1a2eb214038c4deabe839c8312b194a14c24a7daee26006fd01e535102d114e0"
+  }
+}

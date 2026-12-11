@@ -1,9 +1,11 @@
-"""Command-line interface for Periastra CoolOps v0.2.0 Enterprise AI Data-Center Co-Optimizer."""
+"""Command-line interface for Periastra CoolOps v0.5.0 Enterprise AI Data-Center Co-Optimizer."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import platform as _plat
+import subprocess
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -25,6 +27,7 @@ from .cfd3d import (
 from .cfd_ns import run_ns_cfd_3grid_gci
 from .climates import generate_year_profile, list_hubs
 from .closed_loop_analysis import run_closed_loop_cfd_plant_analysis
+from .economics_mv import run_ipmvp_realistic_economics_audit
 from .financials import run_campus_audit, run_global_matrix_benchmark
 from .fleet import build_heterogeneous_cluster, optimize_heterogeneous_fleet
 from .hardware import get_rack_platform, list_rack_platforms
@@ -32,9 +35,11 @@ from .mpc import solve_receding_horizon_mpc
 from .optimizer import STRATEGIES, optimize_single_hour
 from .physics import simulate_n1_fault_transient
 from .reporting import write_executive_html_report
+from .safety_suite import run_11_mode_safety_fault_injection
 from .server import serve_http
 from .software_benchmark import run_software_comparison_benchmark
 from .thermophysics import SUPPORTED_COOLANTS
+from .uncertainty import run_blind_out_of_sample_audit
 from .validation import run_full_validation_suite
 
 
@@ -48,10 +53,23 @@ def _write_json(path: Optional[str], data: object) -> None:
         print(text)
 
 
+def _git_commit_short() -> str:
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(Path(__file__).resolve().parent.parent),
+            stderr=subprocess.DEVNULL,
+            timeout=2.0,
+        )
+        return out.decode("utf-8", errors="ignore").strip() or "unknown"
+    except Exception:
+        return "not-a-git-checkout"
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="periastra-coolops",
-        description="Periastra CoolOps v0.2.0: Enterprise AI Data-Center Cooling, Silicon-Leakage & Grid-TOU Co-Optimizer.",
+        description="Periastra CoolOps v0.5.0: Physics-Verified AI Data-Center Cooling, Safety & IPMVP M&V Suite.",
     )
     parser.add_argument("--version", action="version", version=f"periastra-coolops {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -59,8 +77,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("list-hardware", help="List supported liquid-cooled GPU rack platforms")
     sub.add_parser("list-hubs", help="List global AI data-center climate & TOU tariff hubs")
 
-    p_val = sub.add_parser("validate", help="Run 12-pillar ASHRAE/3D-CAD/CHT-FVM/6-Software validation suite")
+    p_val = sub.add_parser("validate", help="Run 15-pillar ASHRAE/CAD/NS-CFD/Blind-OOS/Safety/IPMVP validation suite")
     p_val.add_argument("--out", default=None)
+
+    p_dd = sub.add_parser("diligence-audit", help="Run Investor Technical Diligence Audit (provenance, blind OOS, 11-mode safety, IPMVP realistic TCO)")
+    p_dd.add_argument("--rack", default="gb200_nvl72")
+    p_dd.add_argument("--hub", default="ercot_west_tx")
+    p_dd.add_argument("--racks", type=int, default=400)
+    p_dd.add_argument("--hours", type=int, default=8760)
+    p_dd.add_argument("--out", default="diligence_audit_report.json")
 
     p_cad = sub.add_parser("export-cad", help="Export watertight STEP, STL, OBJ/MTL, OpenSCAD & OpenFOAM CAD package")
     p_cad.add_argument("--out-dir", default="cad_exports")
@@ -163,6 +188,60 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.out:
                 print(json.dumps(rep["summary"], indent=2))
             return 0 if rep["summary"]["all_passed"] else 2
+        if args.cmd == "diligence-audit":
+            blind = run_blind_out_of_sample_audit(rack_id=args.rack, hub_id=args.hub)
+            safety = run_11_mode_safety_fault_injection(rack_id=args.rack)
+            econ = run_ipmvp_realistic_economics_audit(
+                rack_id=args.rack, hub_id=args.hub, n_racks=args.racks, n_hours=args.hours
+            )
+            provenance = {
+                "package": "periastra-coolops",
+                "version": __version__,
+                "git_commit": _git_commit_short(),
+                "python_version": _plat.python_version(),
+                "os": f"{_plat.system()} {_plat.release()}",
+                "machine": _plat.machine(),
+                "external_runtime_dependencies": [],
+                "evidence_classification": {
+                    "numerical_conservation_and_cfd": "VERIFIED_LOCAL_CPU",
+                    "blind_oos_and_fault_injection": "SIMULATION_INTERNAL_STRESS_TEST",
+                    "ipmvp_economic_audit": "SIMULATION_PROJECTED_NOT_REALIZED_CUSTOMER_SAVINGS",
+                    "independent_physical_facility_measurement": "PENDING_FIRST_INSTRUMENTED_FACILITY_PARTNER",
+                },
+            }
+            sw_modern = econ["ipmvp_comparisons"][0]
+            summary_payload = {
+                "schema": "periastra.coolops.investor_diligence_audit.v1",
+                "version": __version__,
+                "physical_facility_validated": False,
+                "blind_oos_max_t_j_err_c": blind["summary"]["blind_t_j_error_c"]["max_worst_case"],
+                "blind_oos_max_t_hbm_err_c": blind["summary"]["blind_t_hbm_error_c"]["max_worst_case"],
+                "blind_oos_drifted_n1_breaches": blind["summary"]["control_decision_n1_breaches_on_drifted_truth"],
+                "ood_abstention_passed": blind["summary"]["ood_abstention_all_triggered_correctly"],
+                "safety_fault_modes_passed": safety["summary"]["modes_passed"],
+                "safety_fault_modes_total": safety["summary"]["modes_total"],
+                "default_authority_mode": safety["summary"]["default_authority"],
+                "sw_only_vs_modern_dcim_cooling_savings_pct": sw_modern["normalized_cooling_energy_savings_pct"],
+                "sw_only_vs_modern_dcim_ci95_pct": sw_modern["ipmvp_95pct_ci_pct"],
+                "sw_only_vs_modern_dcim_net_profit_usd_yr": sw_modern["net_customer_profit_after_all_tco_usd_yr"],
+            }
+            full_dd = {
+                "provenance": provenance,
+                "summary": summary_payload,
+                "blind_out_of_sample_uq": blind,
+                "safety_11_mode_fault_injection": safety,
+                "ipmvp_realistic_tco_economics": econ,
+                "certificate": sign_certificate(summary_payload),
+            }
+            _write_json(args.out, full_dd)
+            print(json.dumps(summary_payload, indent=2))
+            ok = (
+                blind["summary"]["control_decision_n1_breaches_on_drifted_truth"] == 0
+                and blind["summary"]["ood_abstention_all_triggered_correctly"]
+                and safety["summary"]["all_passed"]
+                and sw_modern["statistically_significant_above_noise"]
+            )
+            return 0 if ok else 2
         if args.cmd == "export-cad":
             cad_rep = export_full_cad_package(args.out_dir)
             print(json.dumps({k: v for k, v in cad_rep.items() if k != "exports"}, indent=2))

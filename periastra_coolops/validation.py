@@ -419,9 +419,64 @@ def run_full_validation_suite() -> Dict[str, Any]:
         },
     })
 
+    # ------------------------------------------------------------------
+    # Pillar 14: Blind Chronological Out-of-Sample Worst-Case UQ & OOD Abstention
+    # ------------------------------------------------------------------
+    from .uncertainty import run_blind_out_of_sample_audit
+
+    blind = run_blind_out_of_sample_audit()["summary"]
+    p14_pass = (
+        blind["blind_t_j_error_c"]["max_worst_case"] < 2.5
+        and blind["blind_t_hbm_error_c"]["max_worst_case"] < 2.5
+        and blind["blind_p_facility_error_pct"]["max_worst_case"] < 4.0
+        and blind["control_decision_n1_breaches_on_drifted_truth"] == 0
+        and blind["ood_abstention_all_triggered_correctly"]
+    )
+    pillars.append({
+        "pillar": "14_blind_oos_worst_case_uq_and_ood_abstention",
+        "passed": p14_pass,
+        "metrics": {
+            "blind_t_j_mae_c": blind["blind_t_j_error_c"]["mae"],
+            "blind_t_j_max_worst_case_c": blind["blind_t_j_error_c"]["max_worst_case"],
+            "blind_t_hbm_max_worst_case_c": blind["blind_t_hbm_error_c"]["max_worst_case"],
+            "blind_p_fac_max_err_pct": blind["blind_p_facility_error_pct"]["max_worst_case"],
+            "drifted_truth_n1_breaches": blind["control_decision_n1_breaches_on_drifted_truth"],
+            "ood_abstention_passed": blind["ood_abstention_all_triggered_correctly"],
+        },
+    })
+
+    # ------------------------------------------------------------------
+    # Pillar 15: 11-Mode Industrial Safety Fault Injection & IPMVP Realistic TCO
+    # ------------------------------------------------------------------
+    from .economics_mv import run_ipmvp_realistic_economics_audit
+    from .safety_suite import run_11_mode_safety_fault_injection
+
+    saf = run_11_mode_safety_fault_injection()["summary"]
+    econ = run_ipmvp_realistic_economics_audit(n_racks=400, n_hours=8760)
+    sw_mod = econ["ipmvp_comparisons"][0]
+    p15_pass = (
+        saf["all_passed"]
+        and saf["default_authority"] == "READ_ONLY_ADVISORY"
+        and sw_mod["statistically_significant_above_noise"]
+        and sw_mod["normalized_cooling_energy_savings_pct"] >= 5.0
+        and sw_mod["net_customer_profit_after_all_tco_usd_yr"] > 500_000.0
+    )
+    pillars.append({
+        "pillar": "15_industrial_11_mode_safety_and_ipmvp_realistic_tco",
+        "passed": p15_pass,
+        "metrics": {
+            "safety_modes_passed": saf["modes_passed"],
+            "safety_modes_total": saf["modes_total"],
+            "default_authority": saf["default_authority"],
+            "sw_only_vs_modern_cooling_savings_pct": sw_mod["normalized_cooling_energy_savings_pct"],
+            "sw_only_vs_modern_ci95_pct": sw_mod["ipmvp_95pct_ci_pct"],
+            "sw_only_vs_modern_net_profit_usd_yr": sw_mod["net_customer_profit_after_all_tco_usd_yr"],
+        },
+    })
+
     n_passed = sum(1 for p in pillars if p["passed"])
     summary = {
-        "schema": "periastra.coolops.validation.v4",
+        "schema": "periastra.coolops.validation.v5",
         "wall_seconds": round(time.perf_counter() - t0, 3),
         "pillars_passed": n_passed,
         "pillars_total": len(pillars),

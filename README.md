@@ -4,15 +4,48 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d49b54.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20float64)-57bfa1.svg)](#install)
-[![Validation: 13/13 Pillars](https://img.shields.io/badge/Validation-13%2F13%20Standards%20%2B%20NS--CFD-57bfa1.svg)](#13-pillar-published-standard--navier-stokes-cfd-validation)
-[![CAD: High-Detail STEP/STL/OpenFOAM](https://img.shields.io/badge/CAD-149%2B120%20Solids%20%7C%20STEP%20AP214%20%7C%20OpenFOAM-e4b359.svg)](#3d-cad-geometry--navier-stokes-cht-cfd-validation)
+[![Validation: 15/15 Pillars](https://img.shields.io/badge/Validation-15%2F15%20Pillars%20%2B%2011--Mode%20Safety-57bfa1.svg)](#15-pillar-numerical-blind-oos-safety--ipmvp-validation-v050)
+[![Authority: Read-Only Advisory Default](https://img.shields.io/badge/Default%20Authority-READ__ONLY__ADVISORY-e4b359.svg)](docs/SAFETY_ARCHITECTURE.md)
+[![Physical Facility Pilot: Seeking Partner](https://img.shields.io/badge/Physical%20Facility%20Validation-Pending%20First%20Partner-c87a4b.svg)](docs/COMMERCIAL_PILOT_PROTOCOL.md)
 [![Live Control Room](https://img.shields.io/badge/Live%20Control%20Room-swapnilsingh.co.in%2Fcoolops.html-f4be57.svg)](https://www.swapnilsingh.co.in/coolops.html)
 
-**Periastra CoolOps** solves the coupled silicon-leakage, HBM4 thermal-refresh, PG25 hydraulic, and grid-TOU control problem for 120–180 kW direct-liquid-cooled (DLC) AI campuses. Conventional DCIM controllers either over-chill primary loops at static `22 °C` (burning `$1.87M–$5.61M/yr` in avoidable chiller and cooling-tower water expense per 400-rack campus) or raise supply temperature without modeling CMOS subthreshold leakage, JEDEC HBM4 `2^(ΔT/10)` refresh, 180-second N+1 CDU pump-trip survival, or per-CDU cold-plate fouling heterogeneity — causing GPU thermal throttling (`-9%` to `-75%` MFU) and synchronous all-reduce cluster stragglers.
+> **Evidence Status Disclosure (`v0.5.0`):** Every conservation law, 3D CAD assembly, MAC-grid Navier–Stokes CFD cross-validation, blind chronological out-of-sample drift stress test, 11-mode safety fault-injection battery, and 8,760-hour IPMVP Option B/C economic audit in this repository is **100% deterministic and reproducible from source on local CPU**. **Independent physical measurements from an operating third-party liquid-cooled facility have NOT yet been completed** (`physical_facility_validated = false`; zero paying customers today). All economic projections are explicitly labeled as **simulated pre-facility benchmarks**, not realized customer savings.
 
-Periastra CoolOps pairs a **watertight parametric 3D CAD & 3D multi-material CHT-FVM validation stack** (`STEP AP214`, binary `STL`, `OBJ/MTL`, `OpenSCAD`, and `OpenFOAM chtMultiRegionFoam`) with a sub-millisecond `float64` control engine (`21,807×` faster than 3D FVM at `1.41 °C` MAE), 24-hour Bellman DP MPC, Gauss–Newton BMS telemetry calibration, fail-closed DMTF Redfish/Modbus supervisory interlocks, and hash-chained SHA-256 operational audit certificates.
+**Periastra CoolOps** is a zero-dependency (`float64` Python stdlib) coupled electro-thermal and hydraulic supervisory engine for 120–180 kW direct-liquid-cooled (DLC) AI racks. It jointly couples GPU CMOS subthreshold leakage, JEDEC HBM4 `2^(ΔT/10)` refresh power, PG25/DI-water Gnielinski convection & Haaland hydraulics, 180-second RK2 N+1 pump-trip survival, explicit uncertainty/OOD abstention (`REFUSE_RECOMMENDATION`), and a read-only-first industrial safety wrapper (`READ_ONLY_ADVISORY` default; facility BMS/PLC remains strictly authoritative).
 
-**[Interactive 3D CAD & 6-Software Validation Viewer](examples/cad_3d_validation_report.html)** · **[Boardroom CFO Audit Memo](examples/gb200_ercot_executive_audit.html)** · **[Live Control Room](https://www.swapnilsingh.co.in/coolops.html)**
+**Investor & Engineering Due-Diligence Pack (`v0.5.0`):**
+- [Executive Response to Investor Technical Challenge](docs/INVESTOR_DUE_DILIGENCE_RESPONSE.md)
+- [Mathematical Model Specification & Known Limitations](docs/MODEL_SPECIFICATION.md)
+- [Industrial Safety Architecture & 11-Mode Fault-Injection](docs/SAFETY_ARCHITECTURE.md)
+- [Frozen Release Reproducibility & Website Reconciliation](docs/REPRODUCIBILITY.md)
+- [Real-Facility 12-Channel Pilot Protocol, IP & 24-Month Milestones](docs/COMMERCIAL_PILOT_PROTOCOL.md)
+- [Interactive 3D CAD & 6-Software Validation Viewer](examples/cad_3d_validation_report.html) · [Live Studio](https://www.swapnilsingh.co.in/coolops.html)
+
+---
+
+## Investor Technical Diligence Audit (`v0.5.0` — Reproducible via `periastra-coolops diligence-audit`)
+
+### 1. Honest IPMVP Option B/C Realistic-Baseline Economics (400-Rack GB200 NVL72, ERCOT, 8,760 h, Simulated)
+Evaluated against a **Realistic Modern Weather-Reset DCIM Baseline (`24–28.5 °C`)** as well as Legacy Static `22 °C`, strictly separating **Software-Only (zero TES CapEx)** from TES Retrofit, deducting **all utility & full TCO lines** (`$18/kW-mo` demand charges, `$3.35/m³` water + chemical treatment, `$900/rack-yr` SaaS license, `$50,000/yr` amortized commissioning, and `$320/rack-yr` incremental pump/valve wear), and propagating `±1.5%` revenue-meter uncertainty (`95%` IPMVP CI):
+
+| Scenario (`400` Racks, `8,760 h`, Simulated — Not Realized Customer Savings) | Normalized Cooling Energy Savings (`95%` IPMVP CI) | Gross Utility Savings / yr | Full Annual TCO | Net Customer Profit / yr | MFU Loss | N+1 Fail Hrs |
+| :--- | :---: | ---: | ---: | ---: | :---: | :---: |
+| **CoolOps Software-Only (Zero CapEx) vs. Modern Weather-Reset DCIM** | **`8.91%` (`[6.93%, 10.88%]`)** | `$1,799,885` | `$538,000` | **`$1,261,885`** | `0.0%` | `4,213 → 0` |
+| CoolOps + TES Retrofit vs. Modern Weather-Reset DCIM | `8.40%` (`[6.42%, 10.37%]`) | `$2,206,160` | `$909,429` | `$1,296,731` | `0.0%` | `4,213 → 0` |
+| CoolOps Software-Only vs. Legacy Static `22 °C` | `20.22%` (`[18.25%, 22.20%]`) | `$2,137,803` | `$538,000` | `$1,599,803` | `0.0%` | `0 → 0` |
+| CoolOps + TES Retrofit vs. Legacy Static `22 °C` | `19.78%` (`[17.80%, 21.75%]`) | `$2,544,078` | `$909,429` | `$1,634,649` | `0.0%` | `0 → 0` |
+
+### 2. Blind Out-of-Sample Worst-Case Error & OOD Abstention (`uncertainty.py`)
+Strict chronological split: `72 h` Spring calibration window → **unseen `72 h` July heatwave** with unseen fouling drift (`+0.025`), unseen TIM aging (`+0.0020 K/W`), unseen workload steps (`0.72×–1.00×`), and unmodeled structural bias:
+- **Blind `T_j` error:** MAE `0.582 °C` · RMSE `0.725 °C` · P95 `1.555 °C` · **MAX Worst-Case `1.735 °C`**
+- **Blind `T_hbm` error:** MAE `0.564 °C` · P95 `1.258 °C` · **MAX Worst-Case `1.419 °C`**
+- **Blind `P_facility` error:** MAE `0.796%` · **MAX Worst-Case `2.415%`**
+- **Control safety under unseen plant drift:** **`0 / 72`** N+1 breaches on drifted ground truth (after wiring calibrated `r_cond_delta` + UCB95 margin into `optimize_single_hour()`).
+- **OOD Refusal Gate:** `evaluate_ood_abstention()` returns `REFUSE_RECOMMENDATION` on active alarms, fouling `> 45%`, boiling proximity (`T_out > 58 °C`), `> 3.5σ` physics residual, or insufficient UCB95 N+1 margin.
+
+### 3. Industrial Safety Architecture & 11-Mode Fault Injection (`safety_suite.py`)
+- **Default Authority:** `READ_ONLY_ADVISORY` (`write_permitted = False`). Existing facility BMS/PLC and hardware silicon trips remain strictly authoritative.
+- **Fault-Injection Battery:** **`12 / 12` PASS** (default read-only check + pump failure 1-of-3/2-of-3, sensor NaN & `+4.5 °C` drift, stuck valve, blocked `310 kPa` pathway, CDU/chiller approach loss, `180 s` comm watchdog timeout, unexpected IT load step clamp, abnormal `83.2 °C` HBM & dew-point floor, `62%` OOD refusal, controller oscillation lockout, and power/network loss pass-through).
 
 ---
 
@@ -56,9 +89,9 @@ Every executable control paradigm evaluated on the **identical 3D-CAD-validated 
 
 ---
 
-## 13-Pillar Published-Standard & Navier–Stokes CFD Validation (`v0.4.0`)
+## 15-Pillar Numerical, Blind-OOS, Safety & IPMVP Validation (`v0.5.0`)
 
-Reproduced via `periastra-coolops validate --out validation_report.json` (`13 / 13` passed, SHA-256 signed):
+Reproduced via `periastra-coolops validate --out validation_report.json` (`15 / 15` passed, SHA-256 signed):
 
 | Pillar | Reference Standard / Verification Target | Measured Result |
 | :--- | :--- | :--- |
@@ -75,6 +108,8 @@ Reproduced via `periastra-coolops validate --out validation_report.json` (`13 / 
 | **11. 3D CAD, CHT-FVM & Manifold** | `107+79` watertight CAD solids, 18-tray DN40 manifold network, 10-regime 3D FVM parity | `0` non-manifold edges, `164.25 kPa` (`0.0` mass err), `1.41 °C` MAE, `21,807×` speedup |
 | **12. 6-Software Benchmark** | Executable comparison vs. Legacy DCIM, ASHRAE Warm, EnergyPlus/Modelica MPC & PUE-ML | Outperforms all baselines on total economic cost with `0` N+1 fails & `100%` fleet MFU |
 | **13. MAC Navier–Stokes CFD & Closed-Loop Plant** | Staggered MAC CG-Poisson NS+CHT (`u,v,p,T`, `μ(T)`) + 72 h ERCOT heatwave/fouling/trip closed-loop test | `||∇·u|| = 3.6e-14`, `1st-Law = 5.4e-11`, `0` CoolOps breaches vs `3` HVAC-MPC (`+$7,669/hr`) |
+| **14. Blind OOS Worst-Case UQ & OOD Abstention** | 72 h Spring calibration → unseen 72 h July heatwave with unseen fouling/TIM drift & OOD refusal gate | `T_j max = 1.735 °C`, `T_hbm max = 1.419 °C`, **`0`** drifted N+1 breaches, OOD refusal **PASS** |
+| **15. 11-Mode Industrial Safety & IPMVP Realistic TCO** | `READ_ONLY_ADVISORY` default, all 11 fault modes + IPMVP Option B/C Software-Only vs. Modern Weather-Reset | **`12 / 12`** fault modes PASS · **`8.91% ± 1.98%`** cooling savings · **`$1.26M/yr`** net profit |
 
 ---
 
@@ -115,9 +150,10 @@ periastra-coolops export-cad --out-dir cad_exports
 periastra-coolops validate-3d --cad-dir cad_exports --hours 8760 \
   --out cad_validation_report.json --html examples/cad_3d_validation_report.html
 
-# 3. Run the 12-pillar published-standard & 3D CHT validation suite (~6 s)
+# 3. Run the 15-pillar validation suite & Investor Technical Diligence Audit
 periastra-coolops validate --out validation_report.json
-periastra-coolops verify-cert validation_report.json
+periastra-coolops diligence-audit --out diligence_audit_report.json
+periastra-coolops verify-cert diligence_audit_report.json
 
 # 4. Run a full 8,760-hour campus audit + boardroom CFO HTML memo
 periastra-coolops audit --rack gb200_nvl72 --hub ercot_west_tx --racks 400 \

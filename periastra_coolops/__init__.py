@@ -1,4 +1,4 @@
-"""Periastra CoolOps v0.4.0 — High-Detail 3D CAD, Navier-Stokes CHT CFD, Closed-Loop MPC & AI Data-Center Co-Optimizer."""
+"""Periastra CoolOps v0.5.0 — Verified Multiphysics Digital Twin, Uncertainty & OOD Abstention, 11-Mode Safety Guard, IPMVP M&V Economics & 3D CAD/NS-CFD Suite."""
 
 from .cad import (
     ColdPlateCADSpec,
@@ -35,6 +35,7 @@ from .climates import (
     list_hubs,
 )
 from .closed_loop_analysis import run_closed_loop_cfd_plant_analysis
+from .economics_mv import run_ipmvp_realistic_economics_audit
 from .financials import run_campus_audit, run_global_matrix_benchmark
 from .fleet import CDUZoneConfig, build_heterogeneous_cluster, optimize_heterogeneous_fleet
 from .hardware import RACK_PLATFORMS, RackPlatform, get_rack_platform, list_rack_platforms
@@ -59,6 +60,11 @@ from .protocols import (
     parse_redfish_cdu_telemetry,
 )
 from .reporting import render_executive_html_report, write_executive_html_report
+from .safety_suite import (
+    IndustrialSafetyConfig,
+    IndustrialSafetyGuard,
+    run_11_mode_safety_fault_injection,
+)
 from .software_benchmark import run_software_comparison_benchmark
 from .thermophysics import (
     SUPPORTED_COOLANTS,
@@ -72,9 +78,18 @@ from .thermophysics import (
     haaland_friction_factor,
     minimum_condensation_safe_tsup,
 )
+from .uncertainty import (
+    FacilityTelemetryRecord,
+    InstrumentUncertainty,
+    audit_telemetry_quality,
+    evaluate_ood_abstention,
+    load_facility_telemetry_csv,
+    propagate_measurement_uncertainty,
+    run_blind_out_of_sample_audit,
+)
 from .validation import run_full_validation_suite
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "__version__",
@@ -85,9 +100,13 @@ __all__ = [
     "ColdPlateCADSpec",
     "DATA_CENTER_HUBS",
     "DataCenterHub",
+    "FacilityTelemetryRecord",
     "FaultTransientResult",
     "FluidProperties",
     "HourlyEnvironment",
+    "IndustrialSafetyConfig",
+    "IndustrialSafetyGuard",
+    "InstrumentUncertainty",
     "MPCHourAction",
     "OptimizationDecision",
     "RACK_PLATFORMS",
@@ -100,6 +119,7 @@ __all__ = [
     "SafetySupervisor",
     "ahri_chiller_cop",
     "ashrae_reference_table",
+    "audit_telemetry_quality",
     "build_coldplate_cad",
     "build_heterogeneous_cluster",
     "build_rack_cdu_cad",
@@ -108,6 +128,7 @@ __all__ = [
     "compute_cad_metrology",
     "dew_point_c",
     "evaporative_water_liters_per_hr",
+    "evaluate_ood_abstention",
     "evaluate_rack_steady",
     "export_full_cad_package",
     "fluid_properties",
@@ -121,17 +142,22 @@ __all__ = [
     "list_rack_platforms",
     "load_bms_telemetry_csv",
     "load_epw_weather",
+    "load_facility_telemetry_csv",
     "minimum_condensation_safe_tsup",
     "optimize_heterogeneous_fleet",
     "optimize_single_hour",
     "parse_redfish_cdu_telemetry",
+    "propagate_measurement_uncertainty",
     "render_cad_validation_html",
     "render_executive_html_report",
+    "run_11_mode_safety_fault_injection",
     "run_3grid_gci_study",
+    "run_blind_out_of_sample_audit",
     "run_campus_audit",
     "run_closed_loop_cfd_plant_analysis",
     "run_full_validation_suite",
     "run_global_matrix_benchmark",
+    "run_ipmvp_realistic_economics_audit",
     "run_ns_cfd_3grid_gci",
     "run_schedule_simulation",
     "run_shadow_mode_replay",

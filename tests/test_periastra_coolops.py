@@ -10,10 +10,12 @@ from pathlib import Path
 
 from periastra_coolops import (
     ChainedAuditLedger,
+    IndustrialSafetyGuard,
     SafetySupervisor,
     build_heterogeneous_cluster,
     calibrate_rack_from_telemetry,
     dew_point_c,
+    evaluate_ood_abstention,
     evaluate_rack_steady,
     export_full_cad_package,
     fluid_properties,
@@ -27,10 +29,13 @@ from periastra_coolops import (
     optimize_single_hour,
     render_cad_validation_html,
     render_executive_html_report,
+    run_11_mode_safety_fault_injection,
     run_3grid_gci_study,
+    run_blind_out_of_sample_audit,
     run_campus_audit,
     run_closed_loop_cfd_plant_analysis,
     run_full_validation_suite,
+    run_ipmvp_realistic_economics_audit,
     run_ns_cfd_3grid_gci,
     run_shadow_mode_replay,
     run_software_comparison_benchmark,
@@ -53,10 +58,10 @@ from periastra_coolops.server import (
 
 
 class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
-    def test_01_full_13_pillar_published_validation_suite(self) -> None:
+    def test_01_full_15_pillar_published_validation_suite(self) -> None:
         rep = run_full_validation_suite()
         self.assertTrue(rep["summary"]["all_passed"], f"Failed pillars: {[p for p in rep['pillars'] if not p['passed']]}")
-        self.assertEqual(rep["summary"]["pillars_passed"], 13)
+        self.assertEqual(rep["summary"]["pillars_passed"], 15)
         ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
 
@@ -300,6 +305,37 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
         self.assertGreaterEqual(s["hvac_plant_mpc_thermal_wall_breaches"], 2)
         self.assertLess(s["max_ns_cfd_divergence"], 1e-10)
         self.assertGreater(s["coolops_vs_hvac_mpc_hourly_savings_usd"], 1000.0)
+        ok, _, _ = verify_certificate(rep["certificate"])
+        self.assertTrue(ok)
+
+    def test_18_blind_oos_worst_case_uq_and_ood_abstention(self) -> None:
+        rep = run_blind_out_of_sample_audit()
+        s = rep["summary"]
+        self.assertLess(s["blind_t_j_error_c"]["max_worst_case"], 2.5)
+        self.assertLess(s["blind_t_hbm_error_c"]["max_worst_case"], 2.5)
+        self.assertEqual(s["control_decision_n1_breaches_on_drifted_truth"], 0)
+        self.assertTrue(s["ood_abstention_all_triggered_correctly"])
+        plat = get_rack_platform("gb200_nvl72")
+        ref = evaluate_ood_abstention(plat, t_sup_c=26.0, flow_frac=1.0, t_amb_c=30.0, fouling=0.60)
+        self.assertTrue(ref["abstain"])
+        self.assertEqual(ref["decision"], "REFUSE_RECOMMENDATION")
+
+    def test_19_industrial_safety_read_only_default_and_11_fault_modes(self) -> None:
+        g_default = IndustrialSafetyGuard()
+        self.assertEqual(g_default.cfg.authority_mode, "READ_ONLY_ADVISORY")
+        rep = run_11_mode_safety_fault_injection()
+        self.assertTrue(rep["summary"]["all_passed"])
+        self.assertEqual(rep["summary"]["modes_passed"], 12)
+        self.assertEqual(rep["summary"]["default_authority"], "READ_ONLY_ADVISORY")
+
+    def test_20_ipmvp_realistic_weather_reset_tco_economics(self) -> None:
+        rep = run_ipmvp_realistic_economics_audit(n_racks=400, n_hours=8760)
+        sw_mod = rep["ipmvp_comparisons"][0]
+        self.assertTrue(sw_mod["statistically_significant_above_noise"])
+        self.assertGreaterEqual(sw_mod["normalized_cooling_energy_savings_pct"], 5.0)
+        self.assertGreater(sw_mod["net_customer_profit_after_all_tco_usd_yr"], 500_000.0)
+        self.assertEqual(sw_mod["customer_mfu_degradation_pct"], 0.0)
+        self.assertEqual(sw_mod["n1_fail_hours_baseline_vs_coolops"][1], 0.0)
         ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
 

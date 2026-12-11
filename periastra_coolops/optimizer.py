@@ -63,6 +63,7 @@ def _fast_n1_safe_envelope(
     t_amb_c: float,
     t_wb_c: float,
     coolant: str | None = None,
+    r_cond_delta: float = 0.0,
 ) -> Tuple[bool, float, float]:
     """Verify 180s N+1 CDU pump-trip survival via exact RK2 transient ODE (fast 36-step pass)."""
     tr = simulate_n1_fault_transient(
@@ -77,6 +78,7 @@ def _fast_n1_safe_envelope(
         t_amb_c=t_amb_c,
         t_wb_c=t_wb_c,
         coolant=coolant,
+        r_cond_delta=r_cond_delta,
     )
     return tr.survived, tr.peak_t_j_c, tr.peak_t_hbm_c
 
@@ -96,6 +98,7 @@ def optimize_single_hour(
     n1_margin_cache: Optional[Dict[Tuple[int, int, int], Tuple[bool, float, float]]] = None,
     coolant: str | None = None,
     t_dew_limit_c: float = 16.4,
+    r_cond_delta: float = 0.0,
 ) -> OptimizationDecision:
     """Compute optimal hourly operating setpoint (T_sup, flow_frac, power_cap) under chosen strategy."""
     if strategy not in STRATEGIES:
@@ -115,6 +118,7 @@ def optimize_single_hour(
             t_amb_c=t_amb_c,
             t_wb_c=t_wb_c,
             coolant=cool,
+            r_cond_delta=r_cond_delta,
         )
         if n1_margin_cache is not None:
             n1_margin_cache[key] = res
@@ -182,7 +186,7 @@ def optimize_single_hour(
                 for ff in ff_candidates:
                     cost_c, _pue_c, safe_c, _run, tj_c, th_c = eval_candidate_fast(
                         platform, ts, ff, pc, t_amb_c, t_wb_c, fouling, elec_price_kwh, tes_assist_kw,
-                        coolant=cool, t_dew_limit_c=t_dew_limit_c,
+                        coolant=cool, t_dew_limit_c=t_dew_limit_c, r_cond_delta=r_cond_delta,
                     )
                     if (not safe_c) or cost_c >= best_cost:
                         continue
@@ -208,7 +212,7 @@ def optimize_single_hour(
                     ff_p = max(0.65, min(1.30, f0 + dff))
                     cost_c, _pue_c, safe_c, _run, tj_c, th_c = eval_candidate_fast(
                         platform, ts_p, ff_p, pc0, t_amb_c, t_wb_c, fouling, elec_price_kwh, tes_assist_kw,
-                        coolant=cool, t_dew_limit_c=t_dew_limit_c,
+                        coolant=cool, t_dew_limit_c=t_dew_limit_c, r_cond_delta=r_cond_delta,
                     )
                     if (not safe_c) or cost_c >= best_cost:
                         continue
@@ -233,6 +237,7 @@ def optimize_single_hour(
             platform, t_sup_c=best_cfg[0], flow_frac=best_cfg[1], power_cap_frac=best_cfg[2],
             t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling,
             elec_price_kwh=elec_price_kwh, tes_assist_kw=tes_assist_kw, coolant=cool,
+            r_cond_delta=r_cond_delta,
         )
         surv, pk_j, pk_h = best_n1 if require_n1_survival else _check_n1(st.t_sup_c, st.flow_frac, st.power_cap_frac)
 

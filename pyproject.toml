@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "periastra-coolops"
-version = "0.4.0"
-description = "High-Detail 3D CAD, Staggered MAC-Grid Navier-Stokes CHT CFD, Closed-Loop Bellman MPC & AI Data-Center Liquid-Cooling Co-Optimizer."
+version = "0.5.0"
+description = "Physics-Verified AI Data-Center Liquid-Cooling Digital Twin, Uncertainty/OOD Abstention, 11-Mode Industrial Safety Guard, IPMVP M&V & 3D CAD/NS-CFD Suite."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
