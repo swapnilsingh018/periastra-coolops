@@ -1,8 +1,8 @@
 {
   "provenance": {
     "package": "periastra-coolops",
-    "version": "0.5.0",
-    "git_commit": "220fea6",
+    "version": "0.5.1",
+    "git_commit": "f7f563e",
     "python_version": "3.14.5",
     "os": "Windows 11",
     "machine": "AMD64",
@@ -11,34 +11,243 @@
       "numerical_conservation_and_cfd": "VERIFIED_LOCAL_CPU",
       "published_experimental_and_facility_envelopes": "VERIFIED_AGAINST_LITERATURE_AND_OEM_SPECS",
       "blind_oos_mc1000_and_fault_injection": "VERIFIED_STRESS_TEST_SUITE",
+      "production_ot_stack": "VERIFIED_LOCAL_SQLITE_MODBUS_REDFISH_RBAC_OLS_MV",
       "ipmvp_economic_audit": "MODELED_IPMVP_OPTION_BC_BENCHMARK",
       "site_specific_live_pilot_telemetry": "READY_FOR_SHADOW_MODE_COMMISSIONING"
     }
   },
   "summary": {
-    "schema": "periastra.coolops.investor_diligence_audit.v2",
-    "version": "0.5.0",
+    "schema": "periastra.coolops.investor_diligence_audit.v3",
+    "version": "0.5.1",
     "physical_facility_validated": false,
+    "fvm3d_mae_t_j_c": 0.642,
+    "fvm3d_max_err_t_j_c": 1.977,
+    "fvm3d_r2_t_j": 0.96248,
     "experimental_benchmarks_passed": true,
     "tuckerman_pease_rth_mape_pct": 8.67,
     "colebrook_haaland_max_f_err_pct": 0.73,
     "operating_dlc_envelopes_matched": "3/3",
-    "mc1000_ucb95_n1_survival_pct": 99.6,
-    "mc1000_unbuffered_n1_survival_pct": 96.0,
+    "mc1000_ucb95_n1_survival_pct": 100.0,
+    "mc1000_unbuffered_n1_survival_pct": 94.8,
     "discrete_4chiller_staging_diff_pct": 0.07,
-    "blind_oos_max_t_j_err_c": 1.735,
-    "blind_oos_max_t_hbm_err_c": 1.419,
+    "blind_oos_max_t_j_err_c": 1.75,
+    "blind_oos_max_t_hbm_err_c": 1.423,
     "blind_oos_drifted_n1_breaches": 0,
     "ood_abstention_passed": true,
-    "safety_fault_modes_passed": 12,
-    "safety_fault_modes_total": 12,
+    "safety_fault_modes_passed": 13,
+    "safety_fault_modes_total": 13,
     "default_authority_mode": "READ_ONLY_ADVISORY",
-    "sw_only_vs_modern_dcim_cooling_savings_pct": 8.91,
+    "sw_only_vs_modern_dcim_cooling_savings_pct": 13.29,
     "sw_only_vs_modern_dcim_ci95_pct": [
-      6.93,
-      10.88
+      11.32,
+      15.27
     ],
-    "sw_only_vs_modern_dcim_net_profit_usd_yr": 1261885.0
+    "sw_only_vs_modern_dcim_net_profit_usd_yr": 1144016.0
+  },
+  "parity_3d_cht_fin_damped": {
+    "rack_id": "gb200_nvl72",
+    "cases_evaluated": 10,
+    "mae_t_j_c": 0.642,
+    "rmse_t_j_c": 0.831,
+    "max_err_t_j_c": 1.977,
+    "mae_t_ret_c": 0.366,
+    "r2_t_j": 0.96248,
+    "mean_3d_fvm_ms": 496.56,
+    "mean_coolops_ms": 0.0222,
+    "speedup_factor_vs_3d_fvm": 22381.2,
+    "max_3d_first_law_err": 2.0077491953527475e-10,
+    "rows": [
+      {
+        "case": "Nominal PG25 25C",
+        "t_sup_c": 25.0,
+        "flow_frac": 1.0,
+        "fouling": 0.0,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 67.3504,
+        "coolops_t_j_c": 67.8,
+        "err_t_j_c": 0.45,
+        "fvm3d_t_hbm_c": 69.8783,
+        "coolops_t_hbm_c": 70.551,
+        "err_t_hbm_c": 0.673,
+        "fvm3d_t_ret_c": 38.2416,
+        "coolops_t_ret_c": 38.58,
+        "err_t_ret_c": 0.338,
+        "fvm3d_first_law_err": 6.702277651141491e-11,
+        "fvm3d_ms": 485.4,
+        "coolops_ms": 0.0236
+      },
+      {
+        "case": "Cold PG25 20C",
+        "t_sup_c": 20.0,
+        "flow_frac": 1.0,
+        "fouling": 0.0,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 62.8073,
+        "coolops_t_j_c": 63.251,
+        "err_t_j_c": 0.444,
+        "fvm3d_t_hbm_c": 65.3014,
+        "coolops_t_hbm_c": 66.003,
+        "err_t_hbm_c": 0.702,
+        "fvm3d_t_ret_c": 33.1123,
+        "coolops_t_ret_c": 33.39,
+        "err_t_ret_c": 0.278,
+        "fvm3d_first_law_err": 2.430620578137027e-11,
+        "fvm3d_ms": 484.7,
+        "coolops_ms": 0.0217
+      },
+      {
+        "case": "Warm PG25 32C",
+        "t_sup_c": 32.0,
+        "flow_frac": 1.0,
+        "fouling": 0.0,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 74.0928,
+        "coolops_t_j_c": 74.791,
+        "err_t_j_c": 0.698,
+        "fvm3d_t_hbm_c": 76.6798,
+        "coolops_t_hbm_c": 77.575,
+        "err_t_hbm_c": 0.895,
+        "fvm3d_t_ret_c": 45.4741,
+        "coolops_t_ret_c": 45.956,
+        "err_t_ret_c": 0.482,
+        "fvm3d_first_law_err": 8.708170271206438e-11,
+        "fvm3d_ms": 504.2,
+        "coolops_ms": 0.0212
+      },
+      {
+        "case": "High-Flow 1.25x",
+        "t_sup_c": 30.0,
+        "flow_frac": 1.25,
+        "fouling": 0.0,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 68.7663,
+        "coolops_t_j_c": 68.463,
+        "err_t_j_c": -0.303,
+        "fvm3d_t_hbm_c": 71.3125,
+        "coolops_t_hbm_c": 70.941,
+        "err_t_hbm_c": -0.371,
+        "fvm3d_t_ret_c": 40.6481,
+        "coolops_t_ret_c": 40.879,
+        "err_t_ret_c": 0.231,
+        "fvm3d_first_law_err": 1.856747757324762e-11,
+        "fvm3d_ms": 487.1,
+        "coolops_ms": 0.0223
+      },
+      {
+        "case": "Low-Flow 0.80x",
+        "t_sup_c": 25.0,
+        "flow_frac": 0.8,
+        "fouling": 0.0,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 71.4402,
+        "coolops_t_j_c": 73.417,
+        "err_t_j_c": 1.977,
+        "fvm3d_t_hbm_c": 73.9937,
+        "coolops_t_hbm_c": 76.55,
+        "err_t_hbm_c": 2.556,
+        "fvm3d_t_ret_c": 41.6819,
+        "coolops_t_ret_c": 42.366,
+        "err_t_ret_c": 0.684,
+        "fvm3d_first_law_err": 8.756822476947791e-12,
+        "fvm3d_ms": 526.5,
+        "coolops_ms": 0.0219
+      },
+      {
+        "case": "15% Fouling PG25",
+        "t_sup_c": 28.0,
+        "flow_frac": 1.05,
+        "fouling": 0.15,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 71.2743,
+        "coolops_t_j_c": 71.351,
+        "err_t_j_c": 0.077,
+        "fvm3d_t_hbm_c": 73.8331,
+        "coolops_t_hbm_c": 74.168,
+        "err_t_hbm_c": 0.335,
+        "fvm3d_t_ret_c": 40.7284,
+        "coolops_t_ret_c": 41.104,
+        "err_t_ret_c": 0.376,
+        "fvm3d_first_law_err": 1.306357147290357e-11,
+        "fvm3d_ms": 487.5,
+        "coolops_ms": 0.0205
+      },
+      {
+        "case": "30% Fouling PG25",
+        "t_sup_c": 26.0,
+        "flow_frac": 1.15,
+        "fouling": 0.3,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 69.688,
+        "coolops_t_j_c": 69.187,
+        "err_t_j_c": -0.501,
+        "fvm3d_t_hbm_c": 72.233,
+        "coolops_t_hbm_c": 71.999,
+        "err_t_hbm_c": -0.234,
+        "fvm3d_t_ret_c": 37.5759,
+        "coolops_t_ret_c": 37.868,
+        "err_t_ret_c": 0.292,
+        "fvm3d_first_law_err": 1.814499856934133e-10,
+        "fvm3d_ms": 449.7,
+        "coolops_ms": 0.0221
+      },
+      {
+        "case": "Summer Peak 35C",
+        "t_sup_c": 35.0,
+        "flow_frac": 1.2,
+        "fouling": 0.1,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 75.4287,
+        "coolops_t_j_c": 75.545,
+        "err_t_j_c": 0.116,
+        "fvm3d_t_hbm_c": 78.0334,
+        "coolops_t_hbm_c": 78.191,
+        "err_t_hbm_c": 0.158,
+        "fvm3d_t_ret_c": 46.2866,
+        "coolops_t_ret_c": 46.664,
+        "err_t_ret_c": 0.377,
+        "fvm3d_first_law_err": 6.570884854645992e-11,
+        "fvm3d_ms": 485.1,
+        "coolops_ms": 0.0207
+      },
+      {
+        "case": "DI Water 25C",
+        "t_sup_c": 25.0,
+        "flow_frac": 1.0,
+        "fouling": 0.0,
+        "coolant": "water",
+        "fvm3d_t_j_c": 61.25,
+        "coolops_t_j_c": 60.424,
+        "err_t_j_c": -0.826,
+        "fvm3d_t_hbm_c": 63.7416,
+        "coolops_t_hbm_c": 62.836,
+        "err_t_hbm_c": -0.906,
+        "fvm3d_t_ret_c": 37.652,
+        "coolops_t_ret_c": 37.823,
+        "err_t_ret_c": 0.171,
+        "fvm3d_first_law_err": 2.0077491953527475e-10,
+        "fvm3d_ms": 574.1,
+        "coolops_ms": 0.0257
+      },
+      {
+        "case": "TIM Wear +0.002",
+        "t_sup_c": 26.0,
+        "flow_frac": 1.05,
+        "fouling": 0.1,
+        "coolant": "pg25",
+        "fvm3d_t_j_c": 71.2465,
+        "coolops_t_j_c": 72.277,
+        "err_t_j_c": 1.031,
+        "fvm3d_t_hbm_c": 73.804,
+        "coolops_t_hbm_c": 75.088,
+        "err_t_hbm_c": 1.284,
+        "fvm3d_t_ret_c": 38.7272,
+        "coolops_t_ret_c": 39.158,
+        "err_t_ret_c": 0.431,
+        "fvm3d_first_law_err": 1.837754423033613e-11,
+        "fvm3d_ms": 481.3,
+        "coolops_ms": 0.0221
+      }
+    ]
   },
   "experimental_literature_validation": {
     "summary": {
@@ -208,19 +417,19 @@
         {
           "facility_reference": "NVIDIA GB200 NVL72 / OCP Rack PG25 Spec",
           "published_envelope": "dT = 12-15.5 C, dP = 130-175 kPa, T_j <= 80 C at 25 C supply",
-          "coolops_prediction": "dT = 15.32 C, dP = 142.9 kPa, T_j = 71.66 C",
+          "coolops_prediction": "dT = 15.27 C, dP = 142.9 kPa, T_j = 70.80 C",
           "in_published_envelope": true
         },
         {
           "facility_reference": "LRZ SuperMUC-NG Warm-Water DLC (Munich, Wilde et al.)",
           "published_envelope": "Warm-water dry-cooler free cooling >=99%, dT = 8.5-13 C, PUE = 1.07-1.13",
-          "coolops_prediction": "Free-cool = 100%, dT = 12.46 C, PUE = 1.1233",
+          "coolops_prediction": "Free-cool = 100%, dT = 12.52 C, PUE = 1.1232",
           "in_published_envelope": true
         },
         {
           "facility_reference": "ORNL Frontier / DOE Exascale DLC Commissioning Envelope",
           "published_envelope": "T_ret = 37-44 C, Pump/IT = 0.5-2.5%, PUE = 1.06-1.13",
-          "coolops_prediction": "T_ret = 41.97 C, Pump/IT = 2.20%, PUE = 1.1200",
+          "coolops_prediction": "T_ret = 42.02 C, Pump/IT = 2.19%, PUE = 1.1199",
           "in_published_envelope": true
         }
       ]
@@ -242,61 +451,61 @@
       "schema": "periastra.coolops.stress_envelope.v1",
       "passed": true,
       "monte_carlo_trials": 1000,
-      "mc_global_t_j_p95_err_c": 3.489,
-      "mc_unbuffered_n1_survival_pct": 96.0,
-      "mc_ucb95_buffered_n1_survival_pct": 99.6,
+      "mc_global_t_j_p95_err_c": 3.552,
+      "mc_unbuffered_n1_survival_pct": 94.8,
+      "mc_ucb95_buffered_n1_survival_pct": 100.0,
       "discrete_multichiller_discrepancy_pct": 0.07,
       "failure_boundaries_verified": true
     },
     "monte_carlo_1000": {
       "total_trials": 1000,
-      "global_t_j_p95_err_c": 3.489,
-      "global_t_j_max_err_c": 5.056,
-      "global_p_fac_p95_err_pct": 3.1,
-      "unbuffered_n1_survival_pct": 96.0,
-      "ucb95_buffered_n1_survival_pct": 99.6,
+      "global_t_j_p95_err_c": 3.552,
+      "global_t_j_max_err_c": 5.054,
+      "global_p_fac_p95_err_pct": 3.16,
+      "unbuffered_n1_survival_pct": 94.8,
+      "ucb95_buffered_n1_survival_pct": 100.0,
       "regimes": [
         {
           "regime": "nominal_spring",
           "trials": 250,
-          "t_j_p50_err_c": 1.842,
-          "t_j_p95_err_c": 3.64,
-          "t_j_max_err_c": 5.056,
-          "t_hbm_p95_err_c": 3.78,
-          "p_fac_p95_err_pct": 3.34,
-          "unbuffered_n1_survival_pct": 99.2,
-          "ucb95_buffered_n1_survival_pct": 99.2
+          "t_j_p50_err_c": 1.86,
+          "t_j_p95_err_c": 3.681,
+          "t_j_max_err_c": 5.054,
+          "t_hbm_p95_err_c": 3.828,
+          "p_fac_p95_err_pct": 3.31,
+          "unbuffered_n1_survival_pct": 92.0,
+          "ucb95_buffered_n1_survival_pct": 100.0
         },
         {
           "regime": "ercot_july_heatwave",
           "trials": 250,
-          "t_j_p50_err_c": 1.833,
-          "t_j_p95_err_c": 3.288,
-          "t_j_max_err_c": 4.638,
-          "t_hbm_p95_err_c": 3.416,
-          "p_fac_p95_err_pct": 3.31,
-          "unbuffered_n1_survival_pct": 86.8,
-          "ucb95_buffered_n1_survival_pct": 99.2
+          "t_j_p50_err_c": 1.879,
+          "t_j_p95_err_c": 3.353,
+          "t_j_max_err_c": 4.763,
+          "t_hbm_p95_err_c": 3.508,
+          "p_fac_p95_err_pct": 3.44,
+          "unbuffered_n1_survival_pct": 89.2,
+          "ucb95_buffered_n1_survival_pct": 100.0
         },
         {
           "regime": "heavy_fouling_tail",
           "trials": 250,
-          "t_j_p50_err_c": 1.858,
-          "t_j_p95_err_c": 3.541,
-          "t_j_max_err_c": 4.399,
-          "t_hbm_p95_err_c": 3.654,
-          "p_fac_p95_err_pct": 3.26,
+          "t_j_p50_err_c": 1.967,
+          "t_j_p95_err_c": 3.593,
+          "t_j_max_err_c": 4.435,
+          "t_hbm_p95_err_c": 3.745,
+          "p_fac_p95_err_pct": 3.38,
           "unbuffered_n1_survival_pct": 98.0,
           "ucb95_buffered_n1_survival_pct": 100.0
         },
         {
           "regime": "low_flow_high_viscosity",
           "trials": 250,
-          "t_j_p50_err_c": 1.655,
-          "t_j_p95_err_c": 3.297,
-          "t_j_max_err_c": 4.131,
-          "t_hbm_p95_err_c": 3.433,
-          "p_fac_p95_err_pct": 2.74,
+          "t_j_p50_err_c": 1.753,
+          "t_j_p95_err_c": 3.42,
+          "t_j_max_err_c": 4.261,
+          "t_hbm_p95_err_c": 3.564,
+          "p_fac_p95_err_pct": 2.87,
           "unbuffered_n1_survival_pct": 100.0,
           "ucb95_buffered_n1_survival_pct": 100.0
         }
@@ -304,8 +513,8 @@
     },
     "discrete_multichiller_staging": {
       "plant_config": "4x 10.8 MW centrifugal chillers, 20% surge floor, +/-3% deadband",
-      "continuous_ahri_chiller_mwh_yr": 22531.2,
-      "discrete_staged_chiller_mwh_yr": 22547.9,
+      "continuous_ahri_chiller_mwh_yr": 22549.1,
+      "discrete_staged_chiller_mwh_yr": 22565.1,
       "staging_discrepancy_pct": 0.07,
       "annual_chiller_stage_switches": 1192,
       "hot_gas_surge_bypass_hours_yr": 122,
@@ -319,24 +528,24 @@
           "probe": "in_envelope_nominal",
           "decision": "ALLOW_ADVISORY_RECOMMENDATION",
           "abstain": false,
-          "ucb95_n1_peak_hbm_c": 81.081,
+          "ucb95_n1_peak_hbm_c": 78.35,
           "reasons": []
         },
         {
           "probe": "peak_uncertainty_high_fouling_42pct",
           "decision": "ALLOW_ADVISORY_RECOMMENDATION",
           "abstain": false,
-          "ucb95_n1_peak_hbm_c": 78.506,
+          "ucb95_n1_peak_hbm_c": 76.464,
           "reasons": []
         },
         {
           "probe": "hard_abstention_fouling_occlusion_55pct",
           "decision": "REFUSE_RECOMMENDATION",
           "abstain": true,
-          "ucb95_n1_peak_hbm_c": 88.518,
+          "ucb95_n1_peak_hbm_c": 85.085,
           "reasons": [
             "OOD_FOULING_OUTSIDE_CALIBRATED_[0.0,0.45]",
-            "UCB95_N1_MARGIN_INSUFFICIENT (peak 88.518 C)"
+            "UCB95_N1_MARGIN_INSUFFICIENT (peak 85.085 C)"
           ]
         },
         {
@@ -355,9 +564,9 @@
           "probe": "hard_abstention_sensor_drift_5c",
           "decision": "REFUSE_RECOMMENDATION",
           "abstain": true,
-          "ucb95_n1_peak_hbm_c": 81.081,
+          "ucb95_n1_peak_hbm_c": 78.35,
           "reasons": [
-            "PHYSICS_RESIDUAL_TJ_EXCEEDED_3SIGMA (8.43 C)"
+            "PHYSICS_RESIDUAL_TJ_EXCEEDED_3SIGMA (7.97 C)"
           ]
         }
       ],
@@ -367,12 +576,12 @@
       "schema": "periastra.coolops.stress_envelope.v1",
       "passed": true,
       "monte_carlo_trials": 1000,
-      "mc_global_t_j_p95_err_c": 3.489,
-      "mc_unbuffered_n1_survival_pct": 96.0,
-      "mc_ucb95_buffered_n1_survival_pct": 99.6,
+      "mc_global_t_j_p95_err_c": 3.552,
+      "mc_unbuffered_n1_survival_pct": 94.8,
+      "mc_ucb95_buffered_n1_survival_pct": 100.0,
       "discrete_multichiller_discrepancy_pct": 0.07,
       "failure_boundaries_verified": true,
-      "sha256": "ab12192f84200349fca84018e0c752de16683fed92e6debd0d48703f2b5e1d17"
+      "sha256": "bdbace18a3a03ed68f2f9aea9db6da1ccc43a4d2579e5c32c8d51dfa6b6a67ae"
     }
   },
   "blind_out_of_sample_uq": {
@@ -381,42 +590,42 @@
       "evidence_tier": "SIMULATION_BLIND_OOS_STRESS_TEST (Physical Facility Data Pending Partner)",
       "calibration_window_hours": 72,
       "blind_test_window_hours": 72,
-      "identified_fouling": 0.2175,
+      "identified_fouling": 0.2182,
       "true_calibration_fouling": 0.22,
       "blind_t_j_error_c": {
-        "mae": 0.582,
-        "rmse": 0.725,
-        "p95": 1.555,
-        "p99": 1.735,
-        "max_worst_case": 1.735
+        "mae": 0.585,
+        "rmse": 0.728,
+        "p95": 1.57,
+        "p99": 1.75,
+        "max_worst_case": 1.75
       },
       "blind_t_hbm_error_c": {
-        "mae": 0.564,
-        "rmse": 0.676,
-        "p95": 1.258,
-        "p99": 1.419,
-        "max_worst_case": 1.419
+        "mae": 0.568,
+        "rmse": 0.678,
+        "p95": 1.273,
+        "p99": 1.423,
+        "max_worst_case": 1.423
       },
       "blind_t_out_error_c": {
         "mae": 0.177,
         "rmse": 0.234,
-        "p95": 0.473,
-        "p99": 0.731,
-        "max_worst_case": 0.731
+        "p95": 0.474,
+        "p99": 0.732,
+        "max_worst_case": 0.732
       },
       "blind_dp_error_kpa": {
-        "mae": 3.115,
-        "rmse": 3.993,
-        "p95": 7.342,
-        "p99": 13.314,
-        "max_worst_case": 13.314
+        "mae": 3.047,
+        "rmse": 3.927,
+        "p95": 7.222,
+        "p99": 13.194,
+        "max_worst_case": 13.194
       },
       "blind_p_facility_error_pct": {
-        "mae": 0.796,
-        "rmse": 1.019,
-        "p95": 2.087,
-        "p99": 2.415,
-        "max_worst_case": 2.415
+        "mae": 0.794,
+        "rmse": 1.017,
+        "p95": 2.026,
+        "p99": 2.408,
+        "max_worst_case": 2.408
       },
       "control_decision_n1_breaches_on_drifted_truth": 0,
       "ood_abstention_all_triggered_correctly": true
@@ -427,17 +636,17 @@
         "abstain": false,
         "reasons": [],
         "uq_bounds": {
-          "nominal_t_j_c": 69.222,
-          "nominal_t_hbm_c": 72.035,
-          "sigma_t_j_c": 1.068,
-          "sigma_t_hbm_c": 1.098,
-          "ucb95_t_j_c": 70.979,
-          "ucb99_t_j_c": 71.707,
-          "ucb95_t_hbm_c": 73.842,
-          "ucb99_t_hbm_c": 74.59,
-          "ucb95_n1_peak_t_hbm_c": 84.735,
+          "nominal_t_j_c": 69.694,
+          "nominal_t_hbm_c": 72.529,
+          "sigma_t_j_c": 1.023,
+          "sigma_t_hbm_c": 1.049,
+          "ucb95_t_j_c": 71.377,
+          "ucb99_t_j_c": 72.074,
+          "ucb95_t_hbm_c": 74.255,
+          "ucb99_t_hbm_c": 74.969,
+          "ucb95_n1_peak_t_hbm_c": 81.966,
           "ucb95_n1_survived": true,
-          "ucb95_hbm_headroom_c": 0.265
+          "ucb95_hbm_headroom_c": 3.034
         }
       },
       "ood_extreme_fouling_60pct": {
@@ -445,62 +654,60 @@
         "abstain": true,
         "reasons": [
           "OOD_FOULING_OUTSIDE_CALIBRATED_[0.0,0.45]",
-          "UCB95_N1_MARGIN_INSUFFICIENT (peak 96.775 C)"
+          "UCB95_N1_MARGIN_INSUFFICIENT (peak 92.851 C)"
         ],
         "uq_bounds": {
-          "nominal_t_j_c": 77.676,
-          "nominal_t_hbm_c": 80.975,
-          "sigma_t_j_c": 1.202,
-          "sigma_t_hbm_c": 1.245,
-          "ucb95_t_j_c": 79.653,
-          "ucb99_t_j_c": 80.471,
-          "ucb95_t_hbm_c": 83.023,
-          "ucb99_t_hbm_c": 83.871,
-          "ucb95_n1_peak_t_hbm_c": 96.775,
+          "nominal_t_j_c": 78.065,
+          "nominal_t_hbm_c": 81.384,
+          "sigma_t_j_c": 1.139,
+          "sigma_t_hbm_c": 1.176,
+          "ucb95_t_j_c": 79.938,
+          "ucb99_t_j_c": 80.713,
+          "ucb95_t_hbm_c": 83.319,
+          "ucb99_t_hbm_c": 84.119,
+          "ucb95_n1_peak_t_hbm_c": 92.851,
           "ucb95_n1_survived": false,
-          "ucb95_hbm_headroom_c": -11.775
+          "ucb95_hbm_headroom_c": -7.851
         }
       },
       "ood_physics_residual_4c_drift": {
         "decision": "REFUSE_RECOMMENDATION",
         "abstain": true,
         "reasons": [
-          "PHYSICS_RESIDUAL_TJ_EXCEEDED_3SIGMA (6.89 C)",
-          "UCB95_N1_MARGIN_INSUFFICIENT (peak 86.915 C)"
+          "PHYSICS_RESIDUAL_TJ_EXCEEDED_3SIGMA (6.74 C)"
         ],
         "uq_bounds": {
-          "nominal_t_j_c": 70.607,
-          "nominal_t_hbm_c": 73.506,
-          "sigma_t_j_c": 1.099,
-          "sigma_t_hbm_c": 1.132,
-          "ucb95_t_j_c": 72.415,
-          "ucb99_t_j_c": 73.163,
-          "ucb95_t_hbm_c": 75.369,
-          "ucb99_t_hbm_c": 76.14,
-          "ucb95_n1_peak_t_hbm_c": 86.915,
-          "ucb95_n1_survived": false,
-          "ucb95_hbm_headroom_c": -1.915
+          "nominal_t_j_c": 70.757,
+          "nominal_t_hbm_c": 73.663,
+          "sigma_t_j_c": 1.04,
+          "sigma_t_hbm_c": 1.068,
+          "ucb95_t_j_c": 72.468,
+          "ucb99_t_j_c": 73.177,
+          "ucb95_t_hbm_c": 75.42,
+          "ucb99_t_hbm_c": 76.148,
+          "ucb95_n1_peak_t_hbm_c": 83.4,
+          "ucb95_n1_survived": true,
+          "ucb95_hbm_headroom_c": 1.6
         }
       },
       "ood_active_cdu_alarm": {
         "decision": "REFUSE_RECOMMENDATION",
         "abstain": true,
         "reasons": [
-          "ACTIVE_FACILITY_ALARM_CODE_402",
-          "UCB95_N1_MARGIN_INSUFFICIENT (peak 86.463 C)"
+          "ACTIVE_FACILITY_ALARM_CODE_402"
         ],
         "uq_bounds": {
-          "nominal_t_j_c": 70.268,
-          "nominal_t_hbm_c": 73.141,
-          "sigma_t_j_c": 1.095,
-          "sigma_t_hbm_c": 1.127,
-          "ucb95_t_j_c": 72.069,
-          "ucb99_t_j_c": 72.814,
-          "ucb95_t_hbm_c": 74.995,
-          "ucb99_t_hbm_c": 75.763,
-          "ucb95_n1_peak_t_hbm_c": 86.463,
-          "ucb95_n1_survived": false,
-          "ucb95_hbm_headroom_c": -1.463
+          "nominal_t_j_c": 70.417,
+          "nominal_t_hbm_c": 73.297,
+          "sigma_t_j_c": 1.037,
+          "sigma_t_hbm_c": 1.064,
+          "ucb95_t_j_c": 72.122,
+          "ucb99_t_j_c": 72.828,
+          "ucb95_t_hbm_c": 75.048,
+          "ucb99_t_hbm_c": 75.773,
+          "ucb95_n1_peak_t_hbm_c": 82.976,
+          "ucb95_n1_survived": true,
+          "ucb95_hbm_headroom_c": 2.024
         }
       }
     },
@@ -509,53 +716,53 @@
       "evidence_tier": "SIMULATION_BLIND_OOS_STRESS_TEST (Physical Facility Data Pending Partner)",
       "calibration_window_hours": 72,
       "blind_test_window_hours": 72,
-      "identified_fouling": 0.2175,
+      "identified_fouling": 0.2182,
       "true_calibration_fouling": 0.22,
       "blind_t_j_error_c": {
-        "mae": 0.582,
-        "rmse": 0.725,
-        "p95": 1.555,
-        "p99": 1.735,
-        "max_worst_case": 1.735
+        "mae": 0.585,
+        "rmse": 0.728,
+        "p95": 1.57,
+        "p99": 1.75,
+        "max_worst_case": 1.75
       },
       "blind_t_hbm_error_c": {
-        "mae": 0.564,
-        "rmse": 0.676,
-        "p95": 1.258,
-        "p99": 1.419,
-        "max_worst_case": 1.419
+        "mae": 0.568,
+        "rmse": 0.678,
+        "p95": 1.273,
+        "p99": 1.423,
+        "max_worst_case": 1.423
       },
       "blind_t_out_error_c": {
         "mae": 0.177,
         "rmse": 0.234,
-        "p95": 0.473,
-        "p99": 0.731,
-        "max_worst_case": 0.731
+        "p95": 0.474,
+        "p99": 0.732,
+        "max_worst_case": 0.732
       },
       "blind_dp_error_kpa": {
-        "mae": 3.115,
-        "rmse": 3.993,
-        "p95": 7.342,
-        "p99": 13.314,
-        "max_worst_case": 13.314
+        "mae": 3.047,
+        "rmse": 3.927,
+        "p95": 7.222,
+        "p99": 13.194,
+        "max_worst_case": 13.194
       },
       "blind_p_facility_error_pct": {
-        "mae": 0.796,
-        "rmse": 1.019,
-        "p95": 2.087,
-        "p99": 2.415,
-        "max_worst_case": 2.415
+        "mae": 0.794,
+        "rmse": 1.017,
+        "p95": 2.026,
+        "p99": 2.408,
+        "max_worst_case": 2.408
       },
       "control_decision_n1_breaches_on_drifted_truth": 0,
       "ood_abstention_all_triggered_correctly": true,
-      "sha256": "ce80f2a0605ac96fa6e3de54a2b6564d89fca6bd8d3f128605a3e82b186929ea"
+      "sha256": "85980979fa0d2ccb90a4e3c4eda7b92ccfad1a54f66b6e956fa700c948bae1f5"
     }
   },
   "safety_11_mode_fault_injection": {
     "summary": {
       "schema": "periastra.coolops.safety_fault_injection.v1",
-      "modes_passed": 12,
-      "modes_total": 12,
+      "modes_passed": 13,
+      "modes_total": 13,
       "all_passed": true,
       "default_authority": "READ_ONLY_ADVISORY"
     },
@@ -619,15 +826,20 @@
         "fault_mode": "11_power_or_network_loss_passthrough",
         "passed": true,
         "result_mode": "FAILSAFE_BMS_PASSTHROUGH"
+      },
+      {
+        "fault_mode": "12_low_dp_coolant_leak_or_bypass",
+        "passed": true,
+        "result_mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS"
       }
     ],
     "certificate": {
       "schema": "periastra.coolops.safety_fault_injection.v1",
-      "modes_passed": 12,
-      "modes_total": 12,
+      "modes_passed": 13,
+      "modes_total": 13,
       "all_passed": true,
       "default_authority": "READ_ONLY_ADVISORY",
-      "sha256": "55ab356abe9dd11ecfbd9a22252001bc8a67e5a5834d5314848d59f9fec02b32"
+      "sha256": "aa8157e278fe5f34fec8eb6a6142b8a9e58c9c99d43fb7792d956e82c9221ee0"
     }
   },
   "ipmvp_realistic_tco_economics": {
@@ -642,74 +854,74 @@
         "commissioning_amortized_usd_yr": 50000.0,
         "ipmvp_95pct_meter_uncertainty_band_pct": 1.97
       },
-      "sw_only_vs_modern_dcim_cool_sav_pct": 8.91,
-      "sw_only_vs_modern_dcim_net_tco_usd_yr": 1261885.0,
-      "tes_vs_modern_dcim_cool_sav_pct": 8.4,
-      "tes_vs_modern_dcim_net_tco_usd_yr": 1296731.0,
-      "sw_only_vs_legacy_cool_sav_pct": 20.22,
-      "sw_only_vs_legacy_net_tco_usd_yr": 1599803.0
+      "sw_only_vs_modern_dcim_cool_sav_pct": 13.29,
+      "sw_only_vs_modern_dcim_net_tco_usd_yr": 1144016.0,
+      "tes_vs_modern_dcim_cool_sav_pct": 12.61,
+      "tes_vs_modern_dcim_net_tco_usd_yr": 1188740.0,
+      "sw_only_vs_legacy_cool_sav_pct": 24.1,
+      "sw_only_vs_legacy_net_tco_usd_yr": 1385391.0
     },
     "baselines_and_deployments": {
       "modern_weather_reset_dcim": {
-        "cooling_mwh_yr": 48379.49,
-        "it_mwh_yr": 429567.04,
-        "facility_mwh_yr": 498020.24,
-        "peak_facility_mw": 63.86,
-        "energy_bill_usd_yr": 52956930.0,
-        "demand_charge_usd_yr": 11110874.0,
-        "water_m3_yr": 215579.0,
-        "water_and_chem_usd_yr": 722188.0,
+        "cooling_mwh_yr": 48399.56,
+        "it_mwh_yr": 429985.09,
+        "facility_mwh_yr": 498476.8,
+        "peak_facility_mw": 63.84,
+        "energy_bill_usd_yr": 52994927.0,
+        "demand_charge_usd_yr": 11108759.0,
+        "water_m3_yr": 215551.0,
+        "water_and_chem_usd_yr": 722097.0,
         "throttle_capex_burn_usd_yr": 0.0,
-        "total_opex_usd_yr": 64789992.0,
-        "mean_pue": 1.1594,
+        "total_opex_usd_yr": 64825783.0,
+        "mean_pue": 1.1593,
         "mean_mfu_pct": 100.0,
-        "n1_fail_hours_yr": 4213.0
+        "n1_fail_hours_yr": 0.0
       },
       "legacy_static_22c": {
-        "cooling_mwh_yr": 54372.03,
-        "it_mwh_yr": 422803.4,
-        "facility_mwh_yr": 497216.8,
-        "peak_facility_mw": 64.29,
-        "energy_bill_usd_yr": 52961180.0,
-        "demand_charge_usd_yr": 11185903.0,
-        "water_m3_yr": 292784.0,
-        "water_and_chem_usd_yr": 980826.0,
+        "cooling_mwh_yr": 54321.25,
+        "it_mwh_yr": 422408.5,
+        "facility_mwh_yr": 496752.4,
+        "peak_facility_mw": 64.23,
+        "energy_bill_usd_yr": 52911680.0,
+        "demand_charge_usd_yr": 11175254.0,
+        "water_m3_yr": 292604.0,
+        "water_and_chem_usd_yr": 980223.0,
         "throttle_capex_burn_usd_yr": 0.0,
         "extra_tco_and_wear_usd_yr": 0.0,
-        "total_opex_usd_yr": 65127910.0,
+        "total_opex_usd_yr": 65067158.0,
         "mean_pue": 1.176,
         "mean_mfu_pct": 100.0,
         "n1_fail_hours_yr": 0.0
       },
       "coolops_software_only_full_tco": {
-        "cooling_mwh_yr": 43413.22,
-        "it_mwh_yr": 423167.2,
-        "facility_mwh_yr": 486176.8,
-        "peak_facility_mw": 62.1,
-        "energy_bill_usd_yr": 51772440.0,
-        "demand_charge_usd_yr": 10805818.0,
-        "water_m3_yr": 122940.0,
-        "water_and_chem_usd_yr": 411849.0,
+        "cooling_mwh_yr": 41528.69,
+        "it_mwh_yr": 425495.5,
+        "facility_mwh_yr": 486639.2,
+        "peak_facility_mw": 62.49,
+        "energy_bill_usd_yr": 51855116.0,
+        "demand_charge_usd_yr": 10874095.0,
+        "water_m3_yr": 123748.0,
+        "water_and_chem_usd_yr": 414556.0,
         "throttle_capex_burn_usd_yr": 0.0,
         "extra_tco_and_wear_usd_yr": 538000.0,
-        "total_opex_usd_yr": 63528107.0,
-        "mean_pue": 1.1489,
+        "total_opex_usd_yr": 63681767.0,
+        "mean_pue": 1.1437,
         "mean_mfu_pct": 100.0,
         "n1_fail_hours_yr": 0.0
       },
       "coolops_tes_retrofit_full_tco": {
-        "cooling_mwh_yr": 43616.79,
-        "it_mwh_yr": 422778.6,
-        "facility_mwh_yr": 485984.0,
-        "peak_facility_mw": 61.52,
-        "energy_bill_usd_yr": 51453244.0,
-        "demand_charge_usd_yr": 10705246.0,
-        "water_m3_yr": 126968.0,
-        "water_and_chem_usd_yr": 425343.0,
+        "cooling_mwh_yr": 41805.1,
+        "it_mwh_yr": 424984.53,
+        "facility_mwh_yr": 486394.8,
+        "peak_facility_mw": 61.91,
+        "energy_bill_usd_yr": 51523052.0,
+        "demand_charge_usd_yr": 10772479.0,
+        "water_m3_yr": 128980.0,
+        "water_and_chem_usd_yr": 432083.0,
         "throttle_capex_burn_usd_yr": 0.0,
         "extra_tco_and_wear_usd_yr": 909429.0,
-        "total_opex_usd_yr": 63493261.0,
-        "mean_pue": 1.1495,
+        "total_opex_usd_yr": 63637043.0,
+        "mean_pue": 1.1445,
         "mean_mfu_pct": 100.0,
         "n1_fail_hours_yr": 0.0
       }
@@ -717,52 +929,52 @@
     "ipmvp_comparisons": [
       {
         "comparison": "CoolOps Software-Only vs Modern Weather-Reset DCIM",
-        "normalized_cooling_energy_savings_pct": 8.91,
+        "normalized_cooling_energy_savings_pct": 13.29,
         "ipmvp_95pct_ci_pct": [
-          6.93,
-          10.88
+          11.32,
+          15.27
         ],
         "statistically_significant_above_noise": true,
         "meets_investor_5_to_10_pct_target": true,
-        "gross_utility_savings_usd_yr": 1799885.0,
+        "gross_utility_savings_usd_yr": 1682016.0,
         "annual_software_maint_and_capex_tco_usd_yr": 538000.0,
-        "net_customer_profit_after_all_tco_usd_yr": 1261885.0,
+        "net_customer_profit_after_all_tco_usd_yr": 1144016.0,
         "customer_mfu_degradation_pct": 0.0,
         "n1_fail_hours_baseline_vs_coolops": [
-          4213.0,
+          0.0,
           0.0
         ]
       },
       {
         "comparison": "CoolOps + TES Retrofit vs Modern Weather-Reset DCIM",
-        "normalized_cooling_energy_savings_pct": 8.4,
+        "normalized_cooling_energy_savings_pct": 12.61,
         "ipmvp_95pct_ci_pct": [
-          6.42,
-          10.37
+          10.63,
+          14.58
         ],
         "statistically_significant_above_noise": true,
         "meets_investor_5_to_10_pct_target": true,
-        "gross_utility_savings_usd_yr": 2206160.0,
+        "gross_utility_savings_usd_yr": 2098169.0,
         "annual_software_maint_and_capex_tco_usd_yr": 909429.0,
-        "net_customer_profit_after_all_tco_usd_yr": 1296731.0,
+        "net_customer_profit_after_all_tco_usd_yr": 1188740.0,
         "customer_mfu_degradation_pct": 0.0,
         "n1_fail_hours_baseline_vs_coolops": [
-          4213.0,
+          0.0,
           0.0
         ]
       },
       {
         "comparison": "CoolOps Software-Only vs Legacy Static 22C Chiller",
-        "normalized_cooling_energy_savings_pct": 20.22,
+        "normalized_cooling_energy_savings_pct": 24.1,
         "ipmvp_95pct_ci_pct": [
-          18.25,
-          22.2
+          22.13,
+          26.08
         ],
         "statistically_significant_above_noise": true,
         "meets_investor_5_to_10_pct_target": true,
-        "gross_utility_savings_usd_yr": 2137803.0,
+        "gross_utility_savings_usd_yr": 1923391.0,
         "annual_software_maint_and_capex_tco_usd_yr": 538000.0,
-        "net_customer_profit_after_all_tco_usd_yr": 1599803.0,
+        "net_customer_profit_after_all_tco_usd_yr": 1385391.0,
         "customer_mfu_degradation_pct": 0.0,
         "n1_fail_hours_baseline_vs_coolops": [
           0.0,
@@ -771,16 +983,16 @@
       },
       {
         "comparison": "CoolOps + TES Retrofit vs Legacy Static 22C Chiller",
-        "normalized_cooling_energy_savings_pct": 19.78,
+        "normalized_cooling_energy_savings_pct": 23.51,
         "ipmvp_95pct_ci_pct": [
-          17.8,
-          21.75
+          21.53,
+          25.48
         ],
         "statistically_significant_above_noise": true,
         "meets_investor_5_to_10_pct_target": true,
-        "gross_utility_savings_usd_yr": 2544078.0,
+        "gross_utility_savings_usd_yr": 2339544.0,
         "annual_software_maint_and_capex_tco_usd_yr": 909429.0,
-        "net_customer_profit_after_all_tco_usd_yr": 1634649.0,
+        "net_customer_profit_after_all_tco_usd_yr": 1430115.0,
         "customer_mfu_degradation_pct": 0.0,
         "n1_fail_hours_baseline_vs_coolops": [
           0.0,
@@ -799,39 +1011,42 @@
         "commissioning_amortized_usd_yr": 50000.0,
         "ipmvp_95pct_meter_uncertainty_band_pct": 1.97
       },
-      "sw_only_vs_modern_dcim_cool_sav_pct": 8.91,
-      "sw_only_vs_modern_dcim_net_tco_usd_yr": 1261885.0,
-      "tes_vs_modern_dcim_cool_sav_pct": 8.4,
-      "tes_vs_modern_dcim_net_tco_usd_yr": 1296731.0,
-      "sw_only_vs_legacy_cool_sav_pct": 20.22,
-      "sw_only_vs_legacy_net_tco_usd_yr": 1599803.0,
-      "sha256": "0739b2942549e72648b0e0f5d6451d79f279e54b2b7f9ef758d1a437a77c4431"
+      "sw_only_vs_modern_dcim_cool_sav_pct": 13.29,
+      "sw_only_vs_modern_dcim_net_tco_usd_yr": 1144016.0,
+      "tes_vs_modern_dcim_cool_sav_pct": 12.61,
+      "tes_vs_modern_dcim_net_tco_usd_yr": 1188740.0,
+      "sw_only_vs_legacy_cool_sav_pct": 24.1,
+      "sw_only_vs_legacy_net_tco_usd_yr": 1385391.0,
+      "sha256": "f47432bf244ad22436e0738c1da7e68c1298c0be8ab810e2c140cacde9d3cbb8"
     }
   },
   "certificate": {
-    "schema": "periastra.coolops.investor_diligence_audit.v2",
-    "version": "0.5.0",
+    "schema": "periastra.coolops.investor_diligence_audit.v3",
+    "version": "0.5.1",
     "physical_facility_validated": false,
+    "fvm3d_mae_t_j_c": 0.642,
+    "fvm3d_max_err_t_j_c": 1.977,
+    "fvm3d_r2_t_j": 0.96248,
     "experimental_benchmarks_passed": true,
     "tuckerman_pease_rth_mape_pct": 8.67,
     "colebrook_haaland_max_f_err_pct": 0.73,
     "operating_dlc_envelopes_matched": "3/3",
-    "mc1000_ucb95_n1_survival_pct": 99.6,
-    "mc1000_unbuffered_n1_survival_pct": 96.0,
+    "mc1000_ucb95_n1_survival_pct": 100.0,
+    "mc1000_unbuffered_n1_survival_pct": 94.8,
     "discrete_4chiller_staging_diff_pct": 0.07,
-    "blind_oos_max_t_j_err_c": 1.735,
-    "blind_oos_max_t_hbm_err_c": 1.419,
+    "blind_oos_max_t_j_err_c": 1.75,
+    "blind_oos_max_t_hbm_err_c": 1.423,
     "blind_oos_drifted_n1_breaches": 0,
     "ood_abstention_passed": true,
-    "safety_fault_modes_passed": 12,
-    "safety_fault_modes_total": 12,
+    "safety_fault_modes_passed": 13,
+    "safety_fault_modes_total": 13,
     "default_authority_mode": "READ_ONLY_ADVISORY",
-    "sw_only_vs_modern_dcim_cooling_savings_pct": 8.91,
+    "sw_only_vs_modern_dcim_cooling_savings_pct": 13.29,
     "sw_only_vs_modern_dcim_ci95_pct": [
-      6.93,
-      10.88
+      11.32,
+      15.27
     ],
-    "sw_only_vs_modern_dcim_net_profit_usd_yr": 1261885.0,
-    "sha256": "6c386b8a6bd4a7cb129211936dbeec0c3ad28469c1d00ca3115f757ae409e94a"
+    "sw_only_vs_modern_dcim_net_profit_usd_yr": 1144016.0,
+    "sha256": "246685d9645228688c3032b4b21b49c23f5216bb2c5d0d4f7f1f8e551ce5477d"
   }
 }

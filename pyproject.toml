@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "periastra-coolops"
-version = "0.5.0"
-description = "Physics-Verified AI Data-Center Liquid-Cooling Digital Twin, Uncertainty/OOD Abstention, 11-Mode Industrial Safety Guard, IPMVP M&V & 3D CAD/NS-CFD Suite."
+version = "0.5.1"
+description = "Industrial AI Data-Center Liquid-Cooling Digital Twin, Fin-Efficiency CHT, 13-Mode Safety Guard, Production OT Connectors (Modbus-TCP/Redfish/SQLite/RBAC) & IPMVP M&V."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"

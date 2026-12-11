@@ -113,10 +113,25 @@ class IndustrialSafetyGuard:
                 # 2-of-3 pump loss -> immediate hardware BMS handoff
                 return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_MULTI_PUMP_LOSS")
 
-        # 04. Blocked coolant pathway (high dP + depressed flow)
+        # 04a. Blocked coolant pathway (high dP + depressed flow)
         if measured_dp_kpa > self.cfg.max_dp_kpa_trip or (measured_dp_kpa > 235.0 and measured_flow_frac < 0.85):
             tripped.append("BLOCKED_COOLANT_PATHWAY_HIGH_DP")
             return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_BLOCKED_PATHWAY")
+
+        # 04b. Unexpected LOW differential pressure (coolant leak, ruptured UQD, open bypass or dead dP sensor)
+        if measured_flow_frac >= 0.75:
+            exp_st = evaluate_rack_steady(
+                plat,
+                t_sup_c=max(16.0, min(40.0, measured_t_sup_c)),
+                flow_frac=measured_flow_frac,
+                fouling=max(0.0, min(0.45, fouling_est)),
+                coolant=coolant,
+            )
+            if measured_dp_kpa < 0.65 * exp_st.pressure_drop_kpa:
+                tripped.append(
+                    f"LOW_DP_COOLANT_LEAK_OR_BYPASS ({measured_dp_kpa:.1f} vs {exp_st.pressure_drop_kpa:.1f} kPa)"
+                )
+                return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_COOLANT_LEAK_OR_BYPASS")
 
         # 03. Stuck control valve (measured flow diverges from previous commanded flow > 10%)
         if self._last_cmd_flow is not None and active_pumps == installed_pumps:
@@ -314,6 +329,10 @@ def run_11_mode_safety_fault_injection(rack_id: str = "gb200_nvl72") -> Dict[str
     # 11. Loss of Power or Network Connectivity -> hardware BMS pass-through
     r11 = _sup().evaluate_step(**{**base_kw, "network_connected": False})
     cases.append({"fault_mode": "11_power_or_network_loss_passthrough", "passed": (not r11["write_permitted"]) and r11["mode"] == "FAILSAFE_BMS_PASSTHROUGH", "result_mode": r11["mode"]})
+
+    # 12. Unexpected Low Differential Pressure (40 kPa at 1.08x flow -> coolant leak / open bypass)
+    r12 = _sup().evaluate_step(**{**base_kw, "measured_dp_kpa": 40.0})
+    cases.append({"fault_mode": "12_low_dp_coolant_leak_or_bypass", "passed": (not r12["write_permitted"]) and r12["mode"] == "FAILSAFE_COOLANT_LEAK_OR_BYPASS", "result_mode": r12["mode"]})
 
     n_pass = sum(1 for c in cases if c["passed"])
     summary = {

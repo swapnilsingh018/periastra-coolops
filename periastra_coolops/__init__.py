@@ -1,4 +1,4 @@
-"""Periastra CoolOps v0.5.0 — Verified Multiphysics Digital Twin, Uncertainty & OOD Abstention, 11-Mode Safety Guard, IPMVP M&V Economics & 3D CAD/NS-CFD Suite."""
+"""Periastra CoolOps v0.5.1 — Industrial-Grade Liquid-Cooling Digital Twin, Fin-Efficiency CHT, 13-Mode Safety Guard, Production OT Connectors (Modbus-TCP/Redfish/SQLite/RBAC) & IPMVP M&V Suite."""
 
 from .cad import (
     ColdPlateCADSpec,
@@ -47,6 +47,16 @@ from .optimizer import (
     optimize_single_hour,
     run_schedule_simulation,
 )
+from .ot_production import (
+    LoopbackModbusPLCServer,
+    ModbusTCPClient,
+    ModelCalibrationRegistry,
+    PersistentSQLiteAuditLedger,
+    RedfishHTTPClient,
+    RoleBasedAccessGate,
+    SwitchbackInterval,
+    run_switchback_ipmvp_mv_regression,
+)
 from .physics import (
     FaultTransientResult,
     RackOperatingState,
@@ -83,6 +93,7 @@ from .thermophysics import (
     gnielinski_nusselt,
     haaland_friction_factor,
     minimum_condensation_safe_tsup,
+    skived_fin_footprint_htc,
 )
 from .uncertainty import (
     FacilityTelemetryRecord,
@@ -95,7 +106,7 @@ from .uncertainty import (
 )
 from .validation import run_full_validation_suite
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 
 __all__ = [
     "__version__",
@@ -113,16 +124,23 @@ __all__ = [
     "IndustrialSafetyConfig",
     "IndustrialSafetyGuard",
     "InstrumentUncertainty",
+    "LoopbackModbusPLCServer",
     "MPCHourAction",
+    "ModbusTCPClient",
+    "ModelCalibrationRegistry",
     "OptimizationDecision",
+    "PersistentSQLiteAuditLedger",
     "RACK_PLATFORMS",
     "RackCDUCADSpec",
     "RackOperatingState",
     "RackPlatform",
+    "RedfishHTTPClient",
+    "RoleBasedAccessGate",
     "STRATEGIES",
     "SUPPORTED_COOLANTS",
     "SafetyInterlockConfig",
     "SafetySupervisor",
+    "SwitchbackInterval",
     "ahri_chiller_cop",
     "ashrae_reference_table",
     "audit_telemetry_quality",
@@ -172,8 +190,10 @@ __all__ = [
     "run_schedule_simulation",
     "run_shadow_mode_replay",
     "run_software_comparison_benchmark",
+    "run_switchback_ipmvp_mv_regression",
     "sign_certificate",
     "simulate_n1_fault_transient",
+    "skived_fin_footprint_htc",
     "solve_coldplate_3d_cht",
     "solve_microchannel_ns_cht",
     "solve_rack_manifold_hydraulics",

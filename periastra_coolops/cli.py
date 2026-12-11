@@ -1,4 +1,4 @@
-"""Command-line interface for Periastra CoolOps v0.5.0 Enterprise AI Data-Center Co-Optimizer."""
+"""Command-line interface for Periastra CoolOps v0.5.1 Enterprise AI Data-Center Co-Optimizer."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def _git_commit_short() -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="periastra-coolops",
-        description="Periastra CoolOps v0.5.0: Physics-Verified AI Data-Center Cooling, Safety & IPMVP M&V Suite.",
+        description="Periastra CoolOps v0.5.1: Industrial AI Data-Center Cooling, Production OT Safety & IPMVP M&V Suite.",
     )
     parser.add_argument("--version", action="version", version=f"periastra-coolops {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -79,7 +79,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("list-hardware", help="List supported liquid-cooled GPU rack platforms")
     sub.add_parser("list-hubs", help="List global AI data-center climate & TOU tariff hubs")
 
-    p_val = sub.add_parser("validate", help="Run 16-pillar ASHRAE/CAD/NS-CFD/Experimental/MC/Safety/IPMVP validation suite")
+    p_val = sub.add_parser("validate", help="Run 17-pillar ASHRAE/CAD/NS-CFD/Experimental/MC/Safety/OT/IPMVP validation suite")
     p_val.add_argument("--out", default=None)
 
     p_dd = sub.add_parser("diligence-audit", help="Run Investor Technical Diligence Audit (provenance, blind OOS, 11-mode safety, IPMVP realistic TCO)")
@@ -198,6 +198,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             exp_val = run_experimental_literature_validation()
             stress = run_comprehensive_stress_envelope()
+            val3d = validate_coolops_against_3d_cht(rack_id=args.rack)
             provenance = {
                 "package": "periastra-coolops",
                 "version": __version__,
@@ -210,15 +211,19 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "numerical_conservation_and_cfd": "VERIFIED_LOCAL_CPU",
                     "published_experimental_and_facility_envelopes": "VERIFIED_AGAINST_LITERATURE_AND_OEM_SPECS",
                     "blind_oos_mc1000_and_fault_injection": "VERIFIED_STRESS_TEST_SUITE",
+                    "production_ot_stack": "VERIFIED_LOCAL_SQLITE_MODBUS_REDFISH_RBAC_OLS_MV",
                     "ipmvp_economic_audit": "MODELED_IPMVP_OPTION_BC_BENCHMARK",
                     "site_specific_live_pilot_telemetry": "READY_FOR_SHADOW_MODE_COMMISSIONING",
                 },
             }
             sw_modern = econ["ipmvp_comparisons"][0]
             summary_payload = {
-                "schema": "periastra.coolops.investor_diligence_audit.v2",
+                "schema": "periastra.coolops.investor_diligence_audit.v3",
                 "version": __version__,
                 "physical_facility_validated": False,
+                "fvm3d_mae_t_j_c": val3d["mae_t_j_c"],
+                "fvm3d_max_err_t_j_c": val3d["max_err_t_j_c"],
+                "fvm3d_r2_t_j": val3d["r2_t_j"],
                 "experimental_benchmarks_passed": exp_val["summary"]["all_passed"],
                 "tuckerman_pease_rth_mape_pct": exp_val["summary"]["tuckerman_pease_1981_rth_mape_pct"],
                 "colebrook_haaland_max_f_err_pct": exp_val["summary"]["colebrook_haaland_max_f_err_pct"],
@@ -240,6 +245,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             full_dd = {
                 "provenance": provenance,
                 "summary": summary_payload,
+                "parity_3d_cht_fin_damped": val3d,
                 "experimental_literature_validation": exp_val,
                 "stress_envelope_1000mc_multichiller": stress,
                 "blind_out_of_sample_uq": blind,

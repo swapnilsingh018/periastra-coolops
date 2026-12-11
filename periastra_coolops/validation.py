@@ -496,9 +496,97 @@ def run_full_validation_suite() -> Dict[str, Any]:
         },
     })
 
+    # ------------------------------------------------------------------
+    # Pillar 17: Production OT Stack (SQLite WAL Ledger, Modbus-TCP, Redfish, RBAC, Rollback & OLS Switchback M&V)
+    # ------------------------------------------------------------------
+    import random as _rnd
+    import tempfile as _tmp
+    from pathlib import Path as _Path
+    from .ot_production import (
+        LoopbackModbusPLCServer,
+        ModbusTCPClient,
+        ModelCalibrationRegistry,
+        PersistentSQLiteAuditLedger,
+        RedfishHTTPClient,
+        RoleBasedAccessGate,
+        SwitchbackInterval,
+        run_switchback_ipmvp_mv_regression,
+    )
+
+    with _tmp.TemporaryDirectory() as td:
+        db_p = _Path(td) / "ot_audit.db"
+        led = PersistentSQLiteAuditLedger(db_p)
+        led.append({"t_sup": 24.5, "mode": "READ_ONLY_ADVISORY"}, actor_role="OPERATOR")
+        led.append({"t_sup": 25.0, "mode": "READ_ONLY_ADVISORY"}, actor_role="OPERATOR")
+        led_ok, _, _ = PersistentSQLiteAuditLedger(db_p).verify_chain()
+
+        plc = LoopbackModbusPLCServer({40001: 245, 40002: 1080}, bind_socket=False)
+        mb_ro = ModbusTCPClient("127.0.0.1", 502, frame_transport=plc.handle_frame)
+        mb_vals = mb_ro.read_holding_registers(40001, 2)
+        mb_ro_blocked = False
+        try:
+            mb_ro.write_single_register(40001, 250)
+        except PermissionError:
+            mb_ro_blocked = True
+        mb_rw = ModbusTCPClient("127.0.0.1", 502, allow_writes=True, operator_approval_token="OP-2026", frame_transport=plc.handle_frame)
+        mb_rw.write_single_register(40001, 252)
+        mb_updated = mb_ro.read_holding_registers(40001, 1)[0] == 252
+
+        rf_ro_blocked = False
+        try:
+            RedfishHTTPClient("https://cdu-01.ot.local").patch_cdu_setpoints({"SupplyTemperatureCelsius": 25.0})
+        except PermissionError:
+            rf_ro_blocked = True
+
+        rbac = RoleBasedAccessGate("periastra-ot-hmac-validation-key")
+        t_v = rbac.issue_token("viewer1", "VIEWER")
+        t_o = rbac.issue_token("op1", "OPERATOR")
+        rbac_ok = rbac.authorize(t_v, "VIEWER")[0] and (not rbac.authorize(t_v, "OPERATOR")[0]) and rbac.authorize(t_o, "OPERATOR")[0]
+
+        reg = ModelCalibrationRegistry(_Path(td) / "reg.json")
+        reg.register_model(site_id="siteA", rack_id="gb200_nvl72", fouling=0.14, r_cond_delta=0.001, blind_rmse_c=0.45)
+        reg.register_model(site_id="siteA", rack_id="gb200_nvl72", fouling=0.19, r_cond_delta=0.0015, blind_rmse_c=0.50)
+        rb = reg.guard_live_residual(3.2)
+        rb_ok = bool(rb["rolled_back"] and rb["to_version"] == "cal-v1")
+
+    rng_mv = _rnd.Random(42)
+    ivs = []
+    for hr in range(336):
+        on = 1 if ((hr // 48) % 2 == 1) else 0
+        pit = 48000.0 + rng_mv.gauss(0, 1200)
+        tamb = 26.0 + 9.0 * (0.5 + 0.5 * (hr % 24) / 24.0) + rng_mv.gauss(0, 1.5)
+        twb = tamb - 7.0
+        pcool = 800.0 + 0.085 * pit + 95.0 * max(0.0, tamb - 15.0) + 40.0 * twb - (560.0 * on) + rng_mv.gauss(0, 45.0)
+        ivs.append(SwitchbackInterval(pit, tamb, twb, pcool, 100.0, on))
+    mv_s = run_switchback_ipmvp_mv_regression(ivs)["summary"]
+
+    p17_pass = (
+        led_ok
+        and mb_vals == [245, 1080]
+        and mb_ro_blocked
+        and mb_updated
+        and rf_ro_blocked
+        and rbac_ok
+        and rb_ok
+        and mv_s["passes_investor_5_to_10pct_gate"]
+    )
+    pillars.append({
+        "pillar": "17_production_ot_modbus_sqlite_rbac_rollback_and_switchback_mv",
+        "passed": p17_pass,
+        "metrics": {
+            "sqlite_wal_ledger_verified": led_ok,
+            "modbus_tcp_ro_gating_and_write": mb_ro_blocked and mb_updated,
+            "redfish_ro_gating": rf_ro_blocked,
+            "rbac_hmac_enforced": rbac_ok,
+            "auto_model_rollback_verified": rb_ok,
+            "switchback_ols_savings_pct": mv_s["normalized_savings_pct"],
+            "switchback_ols_r2": mv_s["regression_r2"],
+        },
+    })
+
     n_passed = sum(1 for p in pillars if p["passed"])
     summary = {
-        "schema": "periastra.coolops.validation.v6",
+        "schema": "periastra.coolops.validation.v7",
         "wall_seconds": round(time.perf_counter() - t0, 3),
         "pillars_passed": n_passed,
         "pillars_total": len(pillars),

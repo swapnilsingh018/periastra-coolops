@@ -1,9 +1,9 @@
 {
   "summary": {
-    "schema": "periastra.coolops.validation.v6",
-    "wall_seconds": 48.254,
-    "pillars_passed": 16,
-    "pillars_total": 16,
+    "schema": "periastra.coolops.validation.v7",
+    "wall_seconds": 48.013,
+    "pillars_passed": 17,
+    "pillars_total": 17,
     "all_passed": true
   },
   "pillars": [
@@ -39,10 +39,10 @@
       "pillar": "04_nvidia_gb200_ocp_pg25_spec_envelope",
       "passed": true,
       "metrics": {
-        "p_it_kw": 122.2032,
-        "delta_t_pg25_c": 13.705,
-        "t_j_c": 70.381,
-        "t_hbm_c": 73.126,
+        "p_it_kw": 122.359,
+        "delta_t_pg25_c": 13.723,
+        "t_j_c": 70.701,
+        "t_hbm_c": 73.46,
         "dp_kpa": 160.66,
         "reynolds": 5704.0
       }
@@ -51,8 +51,8 @@
       "pillar": "05_first_and_second_law_conservation",
       "passed": true,
       "metrics": {
-        "max_first_law_err": 3.936810765276639e-16,
-        "min_entropy_gen_w_k": 8.74,
+        "max_first_law_err": 3.930191975426779e-16,
+        "min_entropy_gen_w_k": 9.121,
         "cases_verified": 24
       }
     },
@@ -60,18 +60,18 @@
       "pillar": "06_rk2_transient_convergence_and_closure",
       "passed": true,
       "metrics": {
-        "peak_err_n30_c": 0.112,
-        "peak_err_n60_c": 0.038,
-        "peak_err_n120_c": 0.011,
-        "max_integral_energy_err": 6.673820308243809e-16
+        "peak_err_n30_c": 0.061,
+        "peak_err_n60_c": 0.021,
+        "peak_err_n120_c": 0.007,
+        "max_integral_energy_err": 4.840584108283742e-16
       }
     },
     {
       "pillar": "07_bellman_24h_mpc_peak_shaving_and_slew",
       "passed": true,
       "metrics": {
-        "mpc_vs_myopic_savings_usd_rack_day": 3.012,
-        "peak_shaved_kw_per_rack": 0.758,
+        "mpc_vs_myopic_savings_usd_rack_day": 3.256,
+        "peak_shaved_kw_per_rack": 0.965,
         "max_slew_c_per_hr": 2.0,
         "n1_fail_hours": 0
       }
@@ -81,21 +81,21 @@
       "passed": true,
       "metrics": {
         "true_fouling": 0.28,
-        "identified_fouling": 0.2812,
-        "fouling_abs_err": 0.0012,
+        "identified_fouling": 0.2809,
+        "fouling_abs_err": 0.0009,
         "true_r_cond_delta": 0.0022,
         "identified_r_cond_delta": 0.002211,
-        "rmse_t_j_c": 0.1713,
-        "shadow_ann_power_savings_usd_400racks": 2893257.0
+        "rmse_t_j_c": 0.1714,
+        "shadow_ann_power_savings_usd_400racks": 2651129.0
       }
     },
     {
       "pillar": "09_heterogeneous_fleet_straggler_prevention",
       "passed": true,
       "metrics": {
-        "uniform_cluster_mfu_pct": 44.09,
+        "uniform_cluster_mfu_pct": 57.5,
         "coolops_cluster_mfu_pct": 100.0,
-        "uniform_straggler_loss_usd_hr": 21274.73,
+        "uniform_straggler_loss_usd_hr": 16171.99,
         "coolops_straggler_loss_usd_hr": 0.0,
         "coolops_unsafe_cdus": 0
       }
@@ -119,20 +119,20 @@
         "rack_cdu_watertight_solids": 120,
         "manifold_dp_kpa": 159.543,
         "manifold_maldistribution_pct": 12.86,
-        "fvm3d_mae_t_j_c": 1.369,
-        "fvm3d_mae_t_ret_c": 0.354,
-        "fvm3d_r2_t_j": 0.82376,
-        "speedup_vs_3d_fvm": 22584.7
+        "fvm3d_mae_t_j_c": 0.642,
+        "fvm3d_mae_t_ret_c": 0.366,
+        "fvm3d_r2_t_j": 0.96248,
+        "speedup_vs_3d_fvm": 22140.2
       }
     },
     {
       "pillar": "12_six_software_comparative_benchmark",
       "passed": true,
       "metrics": {
-        "savings_vs_legacy_dcim_usd_yr": 733699.0,
-        "savings_vs_hvac_plant_only_mpc_usd_yr": 1943195.0,
-        "savings_vs_greedy_pue_ml_usd_yr": 260724590.0,
-        "hvac_plant_mpc_n1_fail_hrs_yr": 8760.0,
+        "savings_vs_legacy_dcim_usd_yr": 743322.0,
+        "savings_vs_hvac_plant_only_mpc_usd_yr": 1569096.0,
+        "savings_vs_greedy_pue_ml_usd_yr": 260769343.0,
+        "hvac_plant_mpc_n1_fail_hrs_yr": 73.0,
         "periastra_n1_fail_hrs_yr": 0.0,
         "periastra_fleet_mfu_pct": 100.0
       }
@@ -148,18 +148,18 @@
         "ns_t_j_max_c": 67.577,
         "closed_loop_coolops_breaches": 0,
         "closed_loop_hvac_mpc_breaches": 3,
-        "closed_loop_sysid_err": 0.0028,
-        "closed_loop_vs_hvac_mpc_usd_hr": 7668.73
+        "closed_loop_sysid_err": 0.0026,
+        "closed_loop_vs_hvac_mpc_usd_hr": 7677.58
       }
     },
     {
       "pillar": "14_blind_oos_worst_case_uq_and_ood_abstention",
       "passed": true,
       "metrics": {
-        "blind_t_j_mae_c": 0.582,
-        "blind_t_j_max_worst_case_c": 1.735,
-        "blind_t_hbm_max_worst_case_c": 1.419,
-        "blind_p_fac_max_err_pct": 2.415,
+        "blind_t_j_mae_c": 0.585,
+        "blind_t_j_max_worst_case_c": 1.75,
+        "blind_t_hbm_max_worst_case_c": 1.423,
+        "blind_p_fac_max_err_pct": 2.408,
         "drifted_truth_n1_breaches": 0,
         "ood_abstention_passed": true
       }
@@ -168,15 +168,15 @@
       "pillar": "15_industrial_11_mode_safety_and_ipmvp_realistic_tco",
       "passed": true,
       "metrics": {
-        "safety_modes_passed": 12,
-        "safety_modes_total": 12,
+        "safety_modes_passed": 13,
+        "safety_modes_total": 13,
         "default_authority": "READ_ONLY_ADVISORY",
-        "sw_only_vs_modern_cooling_savings_pct": 8.91,
+        "sw_only_vs_modern_cooling_savings_pct": 13.29,
         "sw_only_vs_modern_ci95_pct": [
-          6.93,
-          10.88
+          11.32,
+          15.27
         ],
-        "sw_only_vs_modern_net_profit_usd_yr": 1261885.0
+        "sw_only_vs_modern_net_profit_usd_yr": 1144016.0
       }
     },
     {
@@ -186,18 +186,31 @@
         "tuckerman_pease_1981_rth_mape_pct": 8.67,
         "colebrook_haaland_max_f_err_pct": 0.73,
         "operating_dlc_envelopes_matched": "3/3",
-        "mc1000_ucb95_n1_survival_pct": 99.6,
-        "mc1000_unbuffered_n1_survival_pct": 96.0,
+        "mc1000_ucb95_n1_survival_pct": 100.0,
+        "mc1000_unbuffered_n1_survival_pct": 94.8,
         "discrete_4chiller_discrepancy_pct": 0.07
+      }
+    },
+    {
+      "pillar": "17_production_ot_modbus_sqlite_rbac_rollback_and_switchback_mv",
+      "passed": true,
+      "metrics": {
+        "sqlite_wal_ledger_verified": true,
+        "modbus_tcp_ro_gating_and_write": true,
+        "redfish_ro_gating": true,
+        "rbac_hmac_enforced": true,
+        "auto_model_rollback_verified": true,
+        "switchback_ols_savings_pct": 7.42,
+        "switchback_ols_r2": 0.9869
       }
     }
   ],
   "certificate": {
-    "schema": "periastra.coolops.validation.v6",
-    "wall_seconds": 48.254,
-    "pillars_passed": 16,
-    "pillars_total": 16,
+    "schema": "periastra.coolops.validation.v7",
+    "wall_seconds": 48.013,
+    "pillars_passed": 17,
+    "pillars_total": 17,
     "all_passed": true,
-    "sha256": "ab69dbbdd6851147d50b864dec93f3367fc0a7b4b39ffb345fa78b954c01fb49"
+    "sha256": "1ffc3613c45d29da555c4491b716e6d1282e55c2b2c86fcb3d0a78e397f598e4"
   }
 }

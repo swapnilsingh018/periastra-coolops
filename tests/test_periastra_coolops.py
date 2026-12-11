@@ -11,7 +11,14 @@ from pathlib import Path
 from periastra_coolops import (
     ChainedAuditLedger,
     IndustrialSafetyGuard,
+    LoopbackModbusPLCServer,
+    ModbusTCPClient,
+    ModelCalibrationRegistry,
+    PersistentSQLiteAuditLedger,
+    RedfishHTTPClient,
+    RoleBasedAccessGate,
     SafetySupervisor,
+    SwitchbackInterval,
     build_heterogeneous_cluster,
     calibrate_rack_from_telemetry,
     dew_point_c,
@@ -41,6 +48,7 @@ from periastra_coolops import (
     run_ns_cfd_3grid_gci,
     run_shadow_mode_replay,
     run_software_comparison_benchmark,
+    run_switchback_ipmvp_mv_regression,
     sign_certificate,
     simulate_n1_fault_transient,
     solve_microchannel_ns_cht,
@@ -60,10 +68,10 @@ from periastra_coolops.server import (
 
 
 class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
-    def test_01_full_16_pillar_published_validation_suite(self) -> None:
+    def test_01_full_17_pillar_published_validation_suite(self) -> None:
         rep = run_full_validation_suite()
         self.assertTrue(rep["summary"]["all_passed"], f"Failed pillars: {[p for p in rep['pillars'] if not p['passed']]}")
-        self.assertEqual(rep["summary"]["pillars_passed"], 16)
+        self.assertEqual(rep["summary"]["pillars_passed"], 17)
         ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
 
@@ -322,12 +330,12 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
         self.assertTrue(ref["abstain"])
         self.assertEqual(ref["decision"], "REFUSE_RECOMMENDATION")
 
-    def test_19_industrial_safety_read_only_default_and_11_fault_modes(self) -> None:
+    def test_19_industrial_safety_read_only_default_and_13_fault_modes(self) -> None:
         g_default = IndustrialSafetyGuard()
         self.assertEqual(g_default.cfg.authority_mode, "READ_ONLY_ADVISORY")
         rep = run_11_mode_safety_fault_injection()
         self.assertTrue(rep["summary"]["all_passed"])
-        self.assertEqual(rep["summary"]["modes_passed"], 12)
+        self.assertEqual(rep["summary"]["modes_passed"], 13)
         self.assertEqual(rep["summary"]["default_authority"], "READ_ONLY_ADVISORY")
 
     def test_20_ipmvp_realistic_weather_reset_tco_economics(self) -> None:
@@ -359,6 +367,75 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
         self.assertGreaterEqual(s["mc_ucb95_buffered_n1_survival_pct"], 99.0)
         self.assertLess(s["discrete_multichiller_discrepancy_pct"], 3.0)
         ok, _, _ = verify_certificate(rep["certificate"])
+        self.assertTrue(ok)
+
+    def test_23_sqlite_wal_persistent_audit_ledger_and_tamper_detection(self) -> None:
+        import sqlite3
+        from contextlib import closing
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "audit.db"
+            led = PersistentSQLiteAuditLedger(db)
+            led.append({"t_sup": 24.5}, actor_role="OPERATOR")
+            led.append({"t_sup": 25.0}, actor_role="OPERATOR")
+            reopened = PersistentSQLiteAuditLedger(db)
+            ok, _, _ = reopened.verify_chain()
+            self.assertTrue(ok)
+            self.assertEqual(reopened.count(), 2)
+            csv_out = reopened.export_csv(Path(td) / "audit.csv")
+            self.assertTrue(csv_out.exists())
+            with closing(sqlite3.connect(str(db))) as conn:
+                conn.execute("UPDATE audit_chain SET payload_json = replace(payload_json, ?, ?) WHERE seq = 1", ("24.5", "30.0"))
+                conn.commit()
+            ok_bad, idx_bad, _ = reopened.verify_chain()
+            self.assertFalse(ok_bad)
+            self.assertEqual(idx_bad, 0)
+
+    def test_24_modbus_tcp_and_redfish_read_only_gating(self) -> None:
+        plc = LoopbackModbusPLCServer({40001: 245, 40002: 1080}, bind_socket=False)
+        cli_ro = ModbusTCPClient("127.0.0.1", 502, frame_transport=plc.handle_frame)
+        self.assertEqual(cli_ro.read_holding_registers(40001, 2), [245, 1080])
+        with self.assertRaises(PermissionError):
+            cli_ro.write_single_register(40001, 250)
+        cli_rw = ModbusTCPClient("127.0.0.1", 502, allow_writes=True, operator_approval_token="OP-APPROVED", frame_transport=plc.handle_frame)
+        self.assertEqual(cli_rw.write_single_register(40001, 252), (40001, 252))
+        self.assertEqual(cli_ro.read_holding_registers(40001, 1), [252])
+        with self.assertRaises(PermissionError):
+            RedfishHTTPClient("https://cdu-01.ot.local").patch_cdu_setpoints({"SupplyTemperatureCelsius": 25.0})
+
+    def test_25_hmac_rbac_and_automatic_model_rollback(self) -> None:
+        rbac = RoleBasedAccessGate("periastra-unit-test-secret-2026")
+        tok_v = rbac.issue_token("alice", "VIEWER")
+        tok_o = rbac.issue_token("bob", "OPERATOR")
+        self.assertTrue(rbac.authorize(tok_v, "VIEWER")[0])
+        self.assertFalse(rbac.authorize(tok_v, "OPERATOR")[0])
+        self.assertTrue(rbac.authorize(tok_o, "OPERATOR")[0])
+        self.assertFalse(rbac.authorize(tok_o + "x", "VIEWER")[0])
+        with tempfile.TemporaryDirectory() as td:
+            reg = ModelCalibrationRegistry(Path(td) / "registry.json")
+            reg.register_model(site_id="s1", rack_id="gb200_nvl72", fouling=0.14, r_cond_delta=0.001, blind_rmse_c=0.45)
+            reg.register_model(site_id="s1", rack_id="gb200_nvl72", fouling=0.19, r_cond_delta=0.0015, blind_rmse_c=0.50)
+            rb = reg.guard_live_residual(3.2)
+            self.assertTrue(rb["rolled_back"])
+            self.assertEqual(rb["to_version"], "cal-v1")
+            self.assertEqual(reg.active_model()["version"], "cal-v1")
+
+    def test_26_ols_switchback_ipmvp_mv_regression(self) -> None:
+        import random
+        rng = random.Random(42)
+        ivs = []
+        for hr in range(336):
+            on = 1 if ((hr // 48) % 2 == 1) else 0
+            pit = 48000.0 + rng.gauss(0, 1200)
+            tamb = 26.0 + 9.0 * (0.5 + 0.5 * (hr % 24) / 24.0) + rng.gauss(0, 1.5)
+            twb = tamb - 7.0
+            pcool = 800.0 + 0.085 * pit + 95.0 * max(0.0, tamb - 15.0) + 40.0 * twb - (560.0 * on) + rng.gauss(0, 45.0)
+            ivs.append(SwitchbackInterval(pit, tamb, twb, pcool, 100.0, on))
+        mv = run_switchback_ipmvp_mv_regression(ivs)
+        s = mv["summary"]
+        self.assertTrue(s["passes_investor_5_to_10pct_gate"])
+        self.assertGreater(s["regression_r2"], 0.95)
+        self.assertAlmostEqual(s["normalized_savings_kw"], 560.0, delta=20.0)
+        ok, _, _ = verify_certificate(mv["certificate"])
         self.assertTrue(ok)
 
 
