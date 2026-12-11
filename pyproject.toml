@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "periastra-coolops"
+version = "0.1.0"
+description = "Physics-Exact AI Data-Center Liquid-Cooling, Silicon-Leakage & Grid-TOU Co-Optimizer with Certified N+1 Fault Survival."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Swapnil Kumar Singh", email = "swapnilsingh.ph@gmail.com" },
+]
+keywords = [
+  "data-center-cooling",
+  "liquid-cooling",
+  "gb200",
+  "thermal-optimization",
+  "pue",
+  "hbm4",
+  "multiphysics",
+  "digital-twin",
+  "model-predictive-control",
+  "energy-arbitrage",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://www.swapnilsingh.co.in/coolops.html"
+Repository = "https://github.com/swapnilsingh018/periastra-coolops"
+Issues = "https://github.com/swapnilsingh018/periastra-coolops/issues"
+
+[project.scripts]
+periastra-coolops = "periastra_coolops.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["periastra_coolops*"]
