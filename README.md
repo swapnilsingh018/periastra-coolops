@@ -11,13 +11,12 @@
 
 **Periastra CoolOps `v0.5.0`** is a zero-dependency (`float64` Python stdlib) physics-verified digital twin and supervisory co-optimizer for 120–180 kW direct-liquid-cooled (DLC) AI data centers. It couples GPU CMOS subthreshold leakage, JEDEC HBM4 `2^(ΔT/10)` refresh power, PG25/DI-water Gnielinski convection & Haaland hydraulics, watertight `149 + 120` solid STEP AP214 CAD, staggered MAC-grid Navier–Stokes CHT CFD (`||∇·u|| = 3.64e-14`), 180-second RK2 N+1 pump-trip survival, explicit uncertainty/OOD abstention (`REFUSE_RECOMMENDATION`), and a `READ_ONLY_ADVISORY` 11-mode industrial safety guard.
 
-**Engineering Verification & Diligence Pack (`v0.5.0`):**
-- [Executive Engineering & Diligence Dossier (Sec. 1–11)](docs/INVESTOR_DUE_DILIGENCE_RESPONSE.md)
-- [Mathematical Model Specification & Operating Envelope](docs/MODEL_SPECIFICATION.md)
-- [Industrial Safety Architecture & 11-Mode Fault-Injection](docs/SAFETY_ARCHITECTURE.md)
-- [Frozen Release Reproducibility & Provenance](docs/REPRODUCIBILITY.md)
-- [12-Channel Shadow-Mode Facility Commissioning & IP Protocol](docs/COMMERCIAL_PILOT_PROTOCOL.md)
-- [Interactive 3D CAD & 6-Software Validation Viewer](examples/cad_3d_validation_report.html) · [Live Studio](https://www.swapnilsingh.co.in/coolops.html)
+**Engineering Verification & Phase 1–2 Diligence Pack (`v0.5.0`):**
+- [Live Benchmark Reproduction, `4.33 °C` Root-Cause, 13-Condition Audit & Financial Reconciliation (Deliverables A, B, C, E)](docs/INDEPENDENT_REPRODUCTION_AND_WORST_CASE_REPORT.md)
+- [27-Module Technical Architecture, Maturity Matrix & IP Declaration (Deliverable D)](docs/TECHNICAL_ARCHITECTURE_AND_MATURITY.md)
+- [Facility Partnership Status & 24-Month Execution Plan (Deliverables F & G)](docs/EXECUTION_PLAN_AND_PARTNER_STATUS.md)
+- [Mathematical Model Specification & Operating Envelope](docs/MODEL_SPECIFICATION.md) · [Safety Architecture](docs/SAFETY_ARCHITECTURE.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [Pilot Protocol](docs/COMMERCIAL_PILOT_PROTOCOL.md)
+- [Raw Machine-Generated Audit JSONs (`docs/audit_raw_v050/`)](docs/audit_raw_v050/) · [Live Studio](https://www.swapnilsingh.co.in/coolops.html)
 
 ---
 
@@ -90,7 +89,7 @@ Every executable control paradigm evaluated on the **identical 3D-CAD-validated 
 | **HVAC Plant-Only MPC (No Silicon Coupling)**<br>EnergyPlus / Modelica Buildings (LBNL) Plant MPC | `50–500 ms` | Unmodeled (`P_IT=const`) | `1.1219` | `91.1%` / `53.3%` | `8,760 hr` | `$64.08M` | `$29.81M` | **`+$31.46M / yr`** |
 | **Black-Box PUE-Only ML / RL**<br>Facility PUE Minimizer (No Physics Barriers) | `2–15 ms` | Black-box | `1.1074` | `25.0%` / `25.0%` | `8,760 hr` | `$70.62M` | `$250.00M` | **`+$258.06M / yr`** |
 | **Offline 3D CHT-CFD Design Suites**<br>Ansys Fluent/Icepak · Cadence 6SigmaDCX · OpenFOAM | `475 ms` (red.) / `15–90 min` | `0.00 °C` (Ref) | Offline | Offline | Offline | Offline | Offline | Mechanical Design Ref |
-| **Periastra CoolOps `v0.3.0`**<br>CAD-Validated Coupled MPC + 180 s N+1 + Redfish | **`0.022 ms`** | **`1.41 °C` MAE** | **`1.1494`** | **`100%` / `100%`** | **`0 hr`** | **`$62.27M`** | **`$0`** | **Baseline (Winner)** |
+| **Periastra CoolOps `v0.5.0`**<br>CAD-Validated Coupled MPC + 180 s N+1 + Redfish | **`0.0216 ms`** | **`1.37 °C` MAE** | **`1.1494`** | **`100%` / `100%`** | **`0 hr`** | **`$62.27M`** | **`$0`** | **Baseline (Winner)** |
 
 ### Honest Engineering Trade-Offs
 - **Detailed Micro-Fin Vortex & Die-Edge Mechanical Design:** Use **Ansys Fluent/Icepak** or **OpenFOAM `chtMultiRegionFoam`**. Periastra CoolOps exports native `STEP AP214` and OpenFOAM cases directly into that workflow.
@@ -115,7 +114,7 @@ Reproduced via `periastra-coolops validate --out validation_report.json` (`16 / 
 | **08. System ID & Shadow Pilot** | Damped Gauss–Newton recovery of hidden fouling (`0.28`) & TIM wear (`0.0022 K/W`) + 48 h replay | Identified `0.2812` & `0.002211 K/W`, `RMSE=0.171 °C`, `$2.89M/yr` savings |
 | **09. Fleet Straggler Control** | 400-rack heterogeneous fouling (`5%–42%`) synchronous all-reduce cluster | Uniform warm: `44.09%` MFU (`$21,275/hr` burn) → Periastra: **`100.0%` MFU (`$0/hr`)** |
 | **10. Industrial Safety & Ledger** | DMTF Redfish `ThermalEquipment/CDUs`, Modbus `40001–40005`, stale/NaN interlocks, hash-chain | Slew clamp, stale/NaN fail-closed, chain & entry-0 tamper catch: **Passed** |
-| **11. 3D CAD, CHT-FVM & Manifold** | `107+79` watertight CAD solids, 18-tray DN40 manifold network, 10-regime 3D FVM parity | `0` non-manifold edges, `164.25 kPa` (`0.0` mass err), `1.41 °C` MAE, `21,807×` speedup |
+| **11. 3D CAD, CHT-FVM & Manifold** | `149+120` watertight CAD solids, 18-tray DN40 manifold network, 10-regime 3D FVM parity | `0` non-manifold edges, `159.54 kPa` (`0.0` mass err), `1.369 °C` MAE, `21,575×–22,528×` speedup |
 | **12. 6-Software Benchmark** | Executable comparison vs. Legacy DCIM, ASHRAE Warm, EnergyPlus/Modelica MPC & PUE-ML | Outperforms all baselines on total economic cost with `0` N+1 fails & `100%` fleet MFU |
 | **13. MAC Navier–Stokes CFD & Closed-Loop Plant** | Staggered MAC CG-Poisson NS+CHT (`u,v,p,T`, `μ(T)`) + 72 h ERCOT heatwave/fouling/trip closed-loop test | `||∇·u|| = 3.6e-14`, `1st-Law = 5.4e-11`, `0` CoolOps breaches vs `3` HVAC-MPC (`+$7,669/hr`) |
 | **14. Blind OOS Worst-Case UQ & OOD Abstention** | 72 h Spring calibration → unseen 72 h July heatwave with unseen fouling/TIM drift & OOD refusal gate | `T_j max = 1.735 °C`, `T_hbm max = 1.419 °C`, **`0`** drifted N+1 breaches, OOD refusal **PASS** |
