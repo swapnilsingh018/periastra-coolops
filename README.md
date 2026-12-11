@@ -4,8 +4,8 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d49b54.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20float64)-57bfa1.svg)](#install)
-[![Validation: 12/12 Pillars](https://img.shields.io/badge/Validation-12%2F12%20Standards%20%2B%203D%20CHT-57bfa1.svg)](#12-pillar-published-standard--3d-cht-validation)
-[![CAD: Watertight STEP/STL/OpenFOAM](https://img.shields.io/badge/CAD-STEP%20%7C%20STL%20%7C%20OBJ%20%7C%20OpenFOAM-e4b359.svg)](#3d-cad-geometry--3d-cht-fvm-validation)
+[![Validation: 13/13 Pillars](https://img.shields.io/badge/Validation-13%2F13%20Standards%20%2B%20NS--CFD-57bfa1.svg)](#13-pillar-published-standard--navier-stokes-cfd-validation)
+[![CAD: High-Detail STEP/STL/OpenFOAM](https://img.shields.io/badge/CAD-149%2B120%20Solids%20%7C%20STEP%20AP214%20%7C%20OpenFOAM-e4b359.svg)](#3d-cad-geometry--navier-stokes-cht-cfd-validation)
 [![Live Control Room](https://img.shields.io/badge/Live%20Control%20Room-swapnilsingh.co.in%2Fcoolops.html-f4be57.svg)](https://www.swapnilsingh.co.in/coolops.html)
 
 **Periastra CoolOps** solves the coupled silicon-leakage, HBM4 thermal-refresh, PG25 hydraulic, and grid-TOU control problem for 120–180 kW direct-liquid-cooled (DLC) AI campuses. Conventional DCIM controllers either over-chill primary loops at static `22 °C` (burning `$1.87M–$5.61M/yr` in avoidable chiller and cooling-tower water expense per 400-rack campus) or raise supply temperature without modeling CMOS subthreshold leakage, JEDEC HBM4 `2^(ΔT/10)` refresh, 180-second N+1 CDU pump-trip survival, or per-CDU cold-plate fouling heterogeneity — causing GPU thermal throttling (`-9%` to `-75%` MFU) and synchronous all-reduce cluster stragglers.
@@ -16,22 +16,23 @@ Periastra CoolOps pairs a **watertight parametric 3D CAD & 3D multi-material CHT
 
 ---
 
-## 3D CAD Geometry & 3D CHT-FVM Validation (`v0.3.0`)
+## 3D CAD Geometry & Navier–Stokes CHT CFD Validation (`v0.4.0`)
 
 Reproduced via `periastra-coolops validate-3d --cad-dir cad_exports --hours 8760 --out cad_validation_report.json --html examples/cad_3d_validation_report.html`:
 
-### Watertight Multi-Format CAD Package (`cad_exports/`)
-- **Dual-Blackwell Skived-Fin Microchannel Cold Plate (`107` watertight solids, `0` non-manifold edges, `1,420` tris):** `140 × 110 mm` Cu-11000 baseplate (`2.2 mm`), `84` skived microchannels (`w_ch = 0.35 mm`, `H_fin = 3.20 mm`, `D_h = 0.631 mm`, `589.68 cm²` wetted area), dual `44 × 36 mm` Blackwell silicon dies, `8×` HBM4 stacks, Indium TIM, CoWoS substrate, and G1/4" UQD barb ports.
-- **42U OCP ORv3 120 kW Rack + 1.35 MW N+1 CDU + TES Tank (`79` watertight solids, `0` non-manifold edges, `2,764` tris):** `18` 1U liquid-cooled compute trays (`72` GPUs), `9` NVLink switch trays, vertical DN40 SS316 supply/return headers with `36` UQD branch drops (`9.48 L` rack PG25 holdup), `3×` N+1 CDU pumps, brazed-plate HX, and `6.434 m³` stratified TES tank (`74.52 kWh_th` at `ΔT = 10 K`).
-- **Exported Standards:** ISO 10303-21 `STEP AP214` (SolidWorks / FreeCAD / Fusion / Ansys SpaceClaim), binary `STL`, multi-material `OBJ/MTL`, parametric `OpenSCAD`, and a ready-to-run `OpenFOAM chtMultiRegionFoam` unit-cell case (`cad_exports/openfoam_coldplate_cht/`).
+### High-Detail Watertight CAD Package (`cad_exports/`)
+- **Dual-Blackwell Skived-Fin Microchannel Cold Plate (`149` watertight solids, `0` non-manifold edges):** Chamfered `140 × 110 mm` Cu-11000 baseplate with peripheral mounting flange (`158 × 128 mm`), `8×` M4 spring-loaded torque-limiting hex fasteners, EPDM O-ring perimeter gasket, `84` skived copper microchannels (`w_ch = 0.35 mm`, `H_fin = 3.20 mm`, `D_h = 0.631 mm`, `589.68 cm²` wetted area), brazed top diffuser cover with ribs, `2×` 90° swept elbow UQD quick-disconnect barb couplings with hex flats, CoWoS-L substrate with silicon interposer & `12` MLCC capacitor banks, dual `44 × 36 mm` Blackwell silicon dies, and `8×` HBM4 stacks.
+- **42U OCP ORv3 120 kW Rack + 1.35 MW N+1 CDU + Domed TES Tank (`120` watertight solids, `0` non-manifold edges):** `18` 1U compute trays with front bezels (`72` GPUs), `9` NVLink switch trays, vertical 48V copper busbar, DN40 SS316 vertical supply/return headers with swept 90° overhead elbows, ANSI isolation flanges, and `36` curved UQD branch drops (`9.48 L` PG25 holdup), open-frame CDU housing `3×` centrifugal pump volutes + TEFC motors + bolted brazed PHX + Y-strainer + domed expansion vessel, and an ASME-domed stratified TES buffer tank on 4 skid legs with side manway hatch & swept tie-in bridges.
+- **Standards-Compliant Exports:** True ISO 10303-21 `STEP AP214` (`MANIFOLD_SOLID_BREP` with explicit `PLANE`, `AXIS2_PLACEMENT_3D`, `VERTEX_POINT`, `EDGE_CURVE`, `ADVANCED_FACE` — `1.14 MB` & `1.79 MB`, importable directly in SolidWorks, FreeCAD, Fusion 360 & Ansys SpaceClaim), binary `STL`, multi-material `OBJ/MTL`, parametric `OpenSCAD`, and a complete 11-file `OpenFOAM chtMultiRegionFoam` case (`0/`, `constant/`, `system/`).
 
-### 3D Spatial FVM & 18-Tray Manifold Verification
-- **Roache (1998) 3-Grid GCI Study (`560 → 1,600 → 3,696` 3D FVM cells):** Peak `T_j = 67.34 → 68.16 → 68.11 °C`, **`GCI_fine = 0.097%`**, `Δ(fine - med) = -0.053 °C`, discrete First-Law conservation `<= 1.34e-9`.
-- **18-Tray DN40 Hydraulic Manifold Network:** Exact `0.0` mass conservation error across `18` parallel UQD + cold-plate branches (`117.0 LPM`), total loop `ΔP = 164.25 kPa` (vs. `165.0 kPa` GB200 nominal), quantifying `9.96%` real tray flow maldistribution (`6.266 → 6.914 LPM`).
-- **10-Regime Parity (3D CAD CHT-FVM vs. Periastra CoolOps Fast Control Core, `20–35 °C`, `0.80×–1.25×` flow, `0–30%` fouling, PG25 & DI water, TIM wear):**
-  - Peak Junction `T_j`: **`MAE = 1.408 °C`**, `RMSE = 1.708 °C`, `R² = 0.863`
-  - Rack Return `T_ret`: **`MAE = 0.340 °C`**
-  - Wall-Clock Speedup: **`21,807×` faster** (`0.0218 ms` vs. `475 ms` reduced 3D FVM; `> 1,000,000×` faster than full 3D Navier–Stokes CFD)
+### Real MAC-Grid Navier–Stokes + Conjugate Energy CFD (`cfd_ns.py`) & Closed-Loop Stress Test (`closed_loop_analysis.py`)
+- **Staggered MAC-Grid Navier–Stokes Projection Solver (`u, v, p, T` with CG Poisson & two-way `μ(T)` coupling):**
+  - PG25 (`25 °C`): `ΔP_channel = 10,823 Pa` (matching exact Poiseuille + entrance flow), `T_j,max = 67.40 °C`, `T_hbm,max = 69.93 °C`, discrete divergence **`||∇·u||_∞ = 3.64e-14`**, First-Law closure **`5.38e-11`**, **Roache 3-Grid Navier–Stokes GCI (`T_j`) = `0.984%`**.
+  - DI Water (`25 °C`): `ΔP_channel = 4,700 Pa` (`0.2%` of exact analytical Poiseuille), `T_j,max = 64.98 °C`.
+- **Closed-Loop Real-Plant Stress Analysis (`periastra-coolops closed-loop-cfd`, 24 independent Navier–Stokes CFD solves across a 72-hr ERCOT July heatwave + progressive `14% → 30%` fouling + Hour-38 1-of-3 CDU Pump Trip + Hour-52 Stale Redfish Sensor Fault):**
+  - Online Gauss–Newton System-ID recovers hidden fouling (`0.1659`) as **`0.1631`** (`0.0028` error) from noisy telemetry.
+  - **Periastra CoolOps `v0.4.0` (Online System-ID + Bellman MPC + Redfish `SafetySupervisor`):** **`0 / 6` thermal wall breaches** (`peak T_hbm = 80.95 °C <= 85 °C`), `100.0%` MFU, `6 / 6` hash-chained Redfish receipts verified, beating EnergyPlus/Modelica HVAC Plant-Only MPC (`3 / 6` wall breaches, `peak T_hbm = 97.24 °C`, `79.2%` MFU) by **`+$7,668.73 / hr`** and Legacy Static DCIM by **`+$82.39 / hr`**.
+- **3D CHT-FVM & 18-Tray Manifold Parity:** `10`-regime Reynolds-scaled 3D CHT-FVM parity **`MAE = 1.369 °C`** (`T_ret MAE = 0.354 °C`, `R² = 0.824`, **`21,575×`** speedup), Roache 3-grid 3D GCI **`0.169%`**, and 18-tray DN40 hydraulic manifold **`159.54 kPa`** (`0.0` mass conservation error).
 
 ---
 
@@ -55,9 +56,9 @@ Every executable control paradigm evaluated on the **identical 3D-CAD-validated 
 
 ---
 
-## 12-Pillar Published-Standard & 3D CHT Validation (`v0.3.0`)
+## 13-Pillar Published-Standard & Navier–Stokes CFD Validation (`v0.4.0`)
 
-Reproduced in `~6.0 s` via `periastra-coolops validate --out validation_report.json` (`12 / 12` passed, SHA-256 signed):
+Reproduced via `periastra-coolops validate --out validation_report.json` (`13 / 13` passed, SHA-256 signed):
 
 | Pillar | Reference Standard / Verification Target | Measured Result |
 | :--- | :--- | :--- |
@@ -73,6 +74,7 @@ Reproduced in `~6.0 s` via `periastra-coolops validate --out validation_report.j
 | **10. Industrial Safety & Ledger** | DMTF Redfish `ThermalEquipment/CDUs`, Modbus `40001–40005`, stale/NaN interlocks, hash-chain | Slew clamp, stale/NaN fail-closed, chain & entry-0 tamper catch: **Passed** |
 | **11. 3D CAD, CHT-FVM & Manifold** | `107+79` watertight CAD solids, 18-tray DN40 manifold network, 10-regime 3D FVM parity | `0` non-manifold edges, `164.25 kPa` (`0.0` mass err), `1.41 °C` MAE, `21,807×` speedup |
 | **12. 6-Software Benchmark** | Executable comparison vs. Legacy DCIM, ASHRAE Warm, EnergyPlus/Modelica MPC & PUE-ML | Outperforms all baselines on total economic cost with `0` N+1 fails & `100%` fleet MFU |
+| **13. MAC Navier–Stokes CFD & Closed-Loop Plant** | Staggered MAC CG-Poisson NS+CHT (`u,v,p,T`, `μ(T)`) + 72 h ERCOT heatwave/fouling/trip closed-loop test | `||∇·u|| = 3.6e-14`, `1st-Law = 5.4e-11`, `0` CoolOps breaches vs `3` HVAC-MPC (`+$7,669/hr`) |
 
 ---
 

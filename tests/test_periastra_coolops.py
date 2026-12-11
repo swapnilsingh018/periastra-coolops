@@ -29,11 +29,14 @@ from periastra_coolops import (
     render_executive_html_report,
     run_3grid_gci_study,
     run_campus_audit,
+    run_closed_loop_cfd_plant_analysis,
     run_full_validation_suite,
+    run_ns_cfd_3grid_gci,
     run_shadow_mode_replay,
     run_software_comparison_benchmark,
     sign_certificate,
     simulate_n1_fault_transient,
+    solve_microchannel_ns_cht,
     solve_rack_manifold_hydraulics,
     solve_receding_horizon_mpc,
     validate_coolops_against_3d_cht,
@@ -50,10 +53,10 @@ from periastra_coolops.server import (
 
 
 class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
-    def test_01_full_12_pillar_published_validation_suite(self) -> None:
+    def test_01_full_13_pillar_published_validation_suite(self) -> None:
         rep = run_full_validation_suite()
         self.assertTrue(rep["summary"]["all_passed"], f"Failed pillars: {[p for p in rep['pillars'] if not p['passed']]}")
-        self.assertEqual(rep["summary"]["pillars_passed"], 12)
+        self.assertEqual(rep["summary"]["pillars_passed"], 13)
         ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
 
@@ -234,10 +237,14 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
             self.assertGreaterEqual(res["rack_cdu_parts"], 70)
             step_txt = Path(res["exports"]["coldplate_step"]["path"]).read_text(encoding="utf-8")
             self.assertIn("ISO-10303-21;", step_txt)
-            self.assertIn("CLOSED_SHELL", step_txt)
+            self.assertIn("MANIFOLD_SOLID_BREP", step_txt)
+            self.assertIn("ADVANCED_FACE", step_txt)
+            self.assertIn("PLANE", step_txt)
+            self.assertNotIn("FACE_SURFACE('',(#", step_txt)
             self.assertTrue(Path(res["exports"]["coldplate_stl"]["path"]).stat().st_size > 10_000)
             self.assertTrue(Path(res["exports"]["rack_cdu_obj"]["obj_path"]).exists())
-            self.assertTrue((Path(res["exports"]["openfoam_case"]["case_dir"]) / "system" / "blockMeshDict").exists())
+            self.assertTrue((Path(res["exports"]["openfoam_case"]["case_dir"]) / "system" / "fvSolution").exists())
+            self.assertTrue((Path(res["exports"]["openfoam_case"]["case_dir"]) / "0" / "fluid" / "U").exists())
 
     def test_14_3d_cht_gci_manifold_and_coolops_parity(self) -> None:
         gci = run_3grid_gci_study()
@@ -275,6 +282,26 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
             self.assertIn("cadCanvas", html)
             self.assertIn("EnergyPlus / Modelica", html)
             self.assertIn(cert["sha256"], html)
+
+    def test_16_mac_navier_stokes_cht_cfd_and_gci(self) -> None:
+        gci = run_ns_cfd_3grid_gci()
+        f = gci["fine_solution"]
+        self.assertLess(f["max_velocity_divergence"], 1e-8)
+        self.assertLess(f["mass_conservation_rel_err"], 1e-10)
+        self.assertLess(f["first_law_rel_err"], 1e-8)
+        self.assertLess(gci["gci_fine_t_j_pct"], 2.0)
+        self.assertGreater(f["dp_channel_pa"], 8000.0)
+
+    def test_17_closed_loop_cfd_plant_with_real_coolops_module(self) -> None:
+        rep = run_closed_loop_cfd_plant_analysis()
+        s = rep["summary"]
+        self.assertTrue(s["redfish_ledger_verified"])
+        self.assertEqual(s["coolops_thermal_wall_breaches"], 0)
+        self.assertGreaterEqual(s["hvac_plant_mpc_thermal_wall_breaches"], 2)
+        self.assertLess(s["max_ns_cfd_divergence"], 1e-10)
+        self.assertGreater(s["coolops_vs_hvac_mpc_hourly_savings_usd"], 1000.0)
+        ok, _, _ = verify_certificate(rep["certificate"])
+        self.assertTrue(ok)
 
 
 if __name__ == "__main__":

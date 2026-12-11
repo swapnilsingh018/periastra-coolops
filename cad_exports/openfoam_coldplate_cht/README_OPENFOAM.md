@@ -1,11 +1,4 @@
-# OpenFOAM `chtMultiRegionFoam` Unit-Cell Case
+# OpenFOAM `chtMultiRegionFoam` Complete Case (PG25 + Cu-11000)
 
-Generated directly from `Periastra CoolOps` CAD geometry (`ColdPlateCADSpec`).
-Run on any Linux/WSL OpenFOAM v2312+/v11 installation:
-
-```bash
-blockMesh
-topoSet
-splitMeshRegions -cellZones -overwrite
-chtMultiRegionFoam
-```
+Generated directly from `Periastra CoolOps v0.4.0` CAD geometry (`ColdPlateCADSpec`).
+Includes `0/`, `constant/`, and `system/` (`blockMeshDict`, `fvSchemes`, `fvSolution`, `controlDict`).

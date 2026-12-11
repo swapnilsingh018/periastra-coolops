@@ -22,7 +22,9 @@ from .cfd3d import (
     solve_rack_manifold_hydraulics,
     validate_coolops_against_3d_cht,
 )
+from .cfd_ns import run_ns_cfd_3grid_gci
 from .climates import generate_year_profile, list_hubs
+from .closed_loop_analysis import run_closed_loop_cfd_plant_analysis
 from .financials import run_campus_audit, run_global_matrix_benchmark
 from .fleet import build_heterogeneous_cluster, optimize_heterogeneous_fleet
 from .hardware import get_rack_platform, list_rack_platforms
@@ -63,11 +65,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_cad = sub.add_parser("export-cad", help="Export watertight STEP, STL, OBJ/MTL, OpenSCAD & OpenFOAM CAD package")
     p_cad.add_argument("--out-dir", default="cad_exports")
 
-    p_v3d = sub.add_parser("validate-3d", help="Run 3D CAD export, Roache GCI, 18-tray manifold, 3D FVM parity & 6-software benchmark")
+    p_v3d = sub.add_parser("validate-3d", help="Run high-detail CAD export, NS-CFD GCI, 3D CHT, 18-tray manifold & 6-software benchmark")
     p_v3d.add_argument("--cad-dir", default="cad_exports")
     p_v3d.add_argument("--hours", type=int, default=8760)
     p_v3d.add_argument("--out", default="cad_validation_report.json")
     p_v3d.add_argument("--html", default=None, help="Optional path to write interactive 3D CAD & validation HTML viewer")
+
+    p_cl = sub.add_parser("closed-loop-cfd", help="Run 72h closed-loop Navier-Stokes CFD plant vs Periastra CoolOps stress analysis")
+    p_cl.add_argument("--rack", default="gb200_nvl72")
+    p_cl.add_argument("--hub", default="ercot_west_tx")
+    p_cl.add_argument("--racks", type=int, default=400)
+    p_cl.add_argument("--out", default="closed_loop_cfd_report.json")
 
     p_opt = sub.add_parser("optimize-hour", help="Optimize a single hour setpoint with N+1 & dew-point certification")
     p_opt.add_argument("--rack", default="gb200_nvl72")
@@ -162,27 +170,36 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.cmd == "validate-3d":
             cad_rep = export_full_cad_package(args.cad_dir)
             gci = run_3grid_gci_study()
+            ns_gci = run_ns_cfd_3grid_gci()
             hyd = solve_rack_manifold_hydraulics()
             val3d = validate_coolops_against_3d_cht()
             sw = run_software_comparison_benchmark(hours=args.hours, val3d_summary=val3d)
+            cl = run_closed_loop_cfd_plant_analysis()
             summary_payload = {
-                "schema": "periastra.coolops.cad_3d_validation.v1",
+                "schema": "periastra.coolops.cad_3d_validation.v2",
                 "cad_watertight_all": cad_rep["coldplate_watertight_all"] and cad_rep["rack_cdu_watertight_all"],
                 "gci_fine_pct": gci["gci_fine_pct"],
+                "ns_cfd_gci_t_j_pct": ns_gci["gci_fine_t_j_pct"],
+                "ns_cfd_dp_pa": ns_gci["fine_solution"]["dp_channel_pa"],
+                "ns_cfd_div_u": ns_gci["fine_solution"]["max_velocity_divergence"],
                 "fvm3d_mae_t_j_c": val3d["mae_t_j_c"],
                 "fvm3d_r2_t_j": val3d["r2_t_j"],
                 "speedup_vs_3d_fvm": val3d["speedup_factor_vs_3d_fvm"],
                 "manifold_dp_kpa": hyd["total_rack_dp_kpa"],
                 "savings_vs_legacy_dcim_usd_yr": sw["key_findings"]["savings_vs_legacy_dcim_usd_yr"],
                 "savings_vs_hvac_plant_only_mpc_usd_yr": sw["key_findings"]["savings_vs_hvac_plant_only_mpc_usd_yr"],
+                "closed_loop_coolops_breaches": cl["summary"]["coolops_thermal_wall_breaches"],
+                "closed_loop_hvac_mpc_breaches": cl["summary"]["hvac_plant_mpc_thermal_wall_breaches"],
             }
             full_rep = {
                 "summary": summary_payload,
                 "cad": cad_rep,
                 "gci": gci,
+                "ns_cfd": ns_gci,
                 "manifold_hydraulics": hyd,
                 "cross_validation_3d": val3d,
                 "software_benchmark": sw,
+                "closed_loop_cfd": cl,
                 "certificate": sign_certificate(summary_payload),
             }
             _write_json(args.out, full_rep)
@@ -190,6 +207,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                 write_cad_validation_html(full_rep, args.html)
                 print(f"Wrote interactive 3D CAD & validation HTML: {args.html}")
             print(json.dumps(summary_payload, indent=2))
+            return 0
+        if args.cmd == "closed-loop-cfd":
+            cl = run_closed_loop_cfd_plant_analysis(rack_id=args.rack, hub_id=args.hub, n_racks=args.racks)
+            _write_json(args.out, cl)
+            print(json.dumps(cl["summary"], indent=2))
             return 0
         if args.cmd == "optimize-hour":
             plat = get_rack_platform(args.rack)

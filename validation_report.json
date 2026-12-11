@@ -1,9 +1,9 @@
 {
   "summary": {
-    "schema": "periastra.coolops.validation.v3",
-    "wall_seconds": 5.967,
-    "pillars_passed": 12,
-    "pillars_total": 12,
+    "schema": "periastra.coolops.validation.v4",
+    "wall_seconds": 37.256,
+    "pillars_passed": 13,
+    "pillars_total": 13,
     "all_passed": true
   },
   "pillars": [
@@ -115,14 +115,14 @@
       "pillar": "11_watertight_3d_cad_cht_fvm_and_manifold",
       "passed": true,
       "metrics": {
-        "coldplate_watertight_solids": 107,
-        "rack_cdu_watertight_solids": 79,
-        "manifold_dp_kpa": 164.254,
-        "manifold_maldistribution_pct": 9.96,
-        "fvm3d_mae_t_j_c": 1.408,
-        "fvm3d_mae_t_ret_c": 0.34,
-        "fvm3d_r2_t_j": 0.86259,
-        "speedup_vs_3d_fvm": 22344.9
+        "coldplate_watertight_solids": 149,
+        "rack_cdu_watertight_solids": 120,
+        "manifold_dp_kpa": 159.543,
+        "manifold_maldistribution_pct": 12.86,
+        "fvm3d_mae_t_j_c": 1.369,
+        "fvm3d_mae_t_ret_c": 0.354,
+        "fvm3d_r2_t_j": 0.82376,
+        "speedup_vs_3d_fvm": 21674.0
       }
     },
     {
@@ -136,14 +136,29 @@
         "periastra_n1_fail_hrs_yr": 0.0,
         "periastra_fleet_mfu_pct": 100.0
       }
+    },
+    {
+      "pillar": "13_mac_navier_stokes_cfd_and_closed_loop_plant",
+      "passed": true,
+      "metrics": {
+        "ns_pg25_dp_pa": 10668.81,
+        "ns_water_dp_pa": 4676.44,
+        "ns_max_div_u": 2.856048730848215e-14,
+        "ns_first_law_err": 4.461505044561737e-11,
+        "ns_t_j_max_c": 67.577,
+        "closed_loop_coolops_breaches": 0,
+        "closed_loop_hvac_mpc_breaches": 3,
+        "closed_loop_sysid_err": 0.0028,
+        "closed_loop_vs_hvac_mpc_usd_hr": 7668.73
+      }
     }
   ],
   "certificate": {
-    "schema": "periastra.coolops.validation.v3",
-    "wall_seconds": 5.967,
-    "pillars_passed": 12,
-    "pillars_total": 12,
+    "schema": "periastra.coolops.validation.v4",
+    "wall_seconds": 37.256,
+    "pillars_passed": 13,
+    "pillars_total": 13,
     "all_passed": true,
-    "sha256": "d96a055b9311d995398686adeee9f97744f86cf6421751d2ab727f93ae9bda43"
+    "sha256": "56efeb735048bfc4966764dda19bc3c1fb2d501766429e66cc8bb6d2275b953f"
   }
 }

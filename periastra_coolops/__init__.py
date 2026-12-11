@@ -1,4 +1,4 @@
-"""Periastra CoolOps v0.3.0 — Enterprise AI Data-Center Liquid-Cooling, 3D CAD/CHT Validation & Grid-TOU Co-Optimizer."""
+"""Periastra CoolOps v0.4.0 — High-Detail 3D CAD, Navier-Stokes CHT CFD, Closed-Loop MPC & AI Data-Center Co-Optimizer."""
 
 from .cad import (
     ColdPlateCADSpec,
@@ -25,6 +25,7 @@ from .cfd3d import (
     solve_rack_manifold_hydraulics,
     validate_coolops_against_3d_cht,
 )
+from .cfd_ns import run_ns_cfd_3grid_gci, solve_microchannel_ns_cht
 from .climates import (
     DATA_CENTER_HUBS,
     DataCenterHub,
@@ -33,6 +34,7 @@ from .climates import (
     get_hub,
     list_hubs,
 )
+from .closed_loop_analysis import run_closed_loop_cfd_plant_analysis
 from .financials import run_campus_audit, run_global_matrix_benchmark
 from .fleet import CDUZoneConfig, build_heterogeneous_cluster, optimize_heterogeneous_fleet
 from .hardware import RACK_PLATFORMS, RackPlatform, get_rack_platform, list_rack_platforms
@@ -72,7 +74,7 @@ from .thermophysics import (
 )
 from .validation import run_full_validation_suite
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "__version__",
@@ -127,14 +129,17 @@ __all__ = [
     "render_executive_html_report",
     "run_3grid_gci_study",
     "run_campus_audit",
+    "run_closed_loop_cfd_plant_analysis",
     "run_full_validation_suite",
     "run_global_matrix_benchmark",
+    "run_ns_cfd_3grid_gci",
     "run_schedule_simulation",
     "run_shadow_mode_replay",
     "run_software_comparison_benchmark",
     "sign_certificate",
     "simulate_n1_fault_transient",
     "solve_coldplate_3d_cht",
+    "solve_microchannel_ns_cht",
     "solve_rack_manifold_hydraulics",
     "solve_receding_horizon_mpc",
     "validate_coolops_against_3d_cht",
