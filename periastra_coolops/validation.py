@@ -320,9 +320,73 @@ def run_full_validation_suite() -> Dict[str, Any]:
         },
     })
 
+    # ------------------------------------------------------------------
+    # Pillar 11: Watertight 3D CAD, 3D CHT-FVM & 18-Tray Manifold Network
+    # ------------------------------------------------------------------
+    from .cad import build_coldplate_cad, build_rack_cdu_cad, verify_watertight_solid
+    from .cfd3d import solve_rack_manifold_hydraulics, validate_coolops_against_3d_cht
+    from .software_benchmark import run_software_comparison_benchmark
+
+    cp_solids = build_coldplate_cad()
+    rk_solids = build_rack_cdu_cad()
+    cp_wt = all(verify_watertight_solid(s)["watertight"] for s in cp_solids)
+    rk_wt = all(verify_watertight_solid(s)["watertight"] for s in rk_solids)
+    hyd = solve_rack_manifold_hydraulics()
+    val3d = validate_coolops_against_3d_cht(rack_id="gb200_nvl72")
+    p11_pass = (
+        cp_wt
+        and rk_wt
+        and hyd["mass_conservation_rel_err"] < 1e-12
+        and val3d["mae_t_j_c"] < 2.0
+        and val3d["mae_t_ret_c"] < 0.8
+        and val3d["max_3d_first_law_err"] < 1e-8
+        and val3d["speedup_factor_vs_3d_fvm"] > 2000.0
+    )
+    pillars.append({
+        "pillar": "11_watertight_3d_cad_cht_fvm_and_manifold",
+        "passed": p11_pass,
+        "metrics": {
+            "coldplate_watertight_solids": len(cp_solids),
+            "rack_cdu_watertight_solids": len(rk_solids),
+            "manifold_dp_kpa": hyd["total_rack_dp_kpa"],
+            "manifold_maldistribution_pct": hyd["flow_maldistribution_pct"],
+            "fvm3d_mae_t_j_c": val3d["mae_t_j_c"],
+            "fvm3d_mae_t_ret_c": val3d["mae_t_ret_c"],
+            "fvm3d_r2_t_j": val3d["r2_t_j"],
+            "speedup_vs_3d_fvm": val3d["speedup_factor_vs_3d_fvm"],
+        },
+    })
+
+    # ------------------------------------------------------------------
+    # Pillar 12: 6-Software Comparative Benchmark (incl. Plant-Only HVAC MPC)
+    # ------------------------------------------------------------------
+    sw = run_software_comparison_benchmark(hours=240, val3d_summary=val3d)
+    kf = sw["key_findings"]
+    p12_pass = (
+        kf["savings_vs_legacy_dcim_usd_yr"] > 0.0
+        and kf["savings_vs_ashrae_warm_usd_yr"] > 0.0
+        and kf["savings_vs_hvac_plant_only_mpc_usd_yr"] > 0.0
+        and kf["savings_vs_greedy_pue_ml_usd_yr"] > 100_000_000.0
+        and kf["periastra_n1_fail_hrs_yr"] == 0.0
+        and kf["hvac_plant_only_mpc_n1_fail_hrs_yr"] > 0.0
+        and kf["periastra_all_reduce_fleet_mfu_pct"] >= 99.9
+    )
+    pillars.append({
+        "pillar": "12_six_software_comparative_benchmark",
+        "passed": p12_pass,
+        "metrics": {
+            "savings_vs_legacy_dcim_usd_yr": kf["savings_vs_legacy_dcim_usd_yr"],
+            "savings_vs_hvac_plant_only_mpc_usd_yr": kf["savings_vs_hvac_plant_only_mpc_usd_yr"],
+            "savings_vs_greedy_pue_ml_usd_yr": kf["savings_vs_greedy_pue_ml_usd_yr"],
+            "hvac_plant_mpc_n1_fail_hrs_yr": kf["hvac_plant_only_mpc_n1_fail_hrs_yr"],
+            "periastra_n1_fail_hrs_yr": kf["periastra_n1_fail_hrs_yr"],
+            "periastra_fleet_mfu_pct": kf["periastra_all_reduce_fleet_mfu_pct"],
+        },
+    })
+
     n_passed = sum(1 for p in pillars if p["passed"])
     summary = {
-        "schema": "periastra.coolops.validation.v2",
+        "schema": "periastra.coolops.validation.v3",
         "wall_seconds": round(time.perf_counter() - t0, 3),
         "pillars_passed": n_passed,
         "pillars_total": len(pillars),

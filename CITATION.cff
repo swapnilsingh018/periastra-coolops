@@ -6,7 +6,7 @@ authors:
   - family-names: Singh
     given-names: Swapnil Kumar
     affiliation: "Periastra Labs · University of Florence"
-version: "0.2.0"
+version: "0.3.0"
 date-released: "2026-12-12"
 license: Apache-2.0
 url: "https://www.swapnilsingh.co.in/coolops.html"

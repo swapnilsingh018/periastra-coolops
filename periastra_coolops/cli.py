@@ -9,12 +9,19 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import __version__
+from .cad import export_full_cad_package
+from .cad_viewer import write_cad_validation_html
 from .calibration import (
     generate_realistic_bms_telemetry,
     load_bms_telemetry_csv,
     run_shadow_mode_replay,
 )
-from .certificates import verify_certificate
+from .certificates import sign_certificate, verify_certificate
+from .cfd3d import (
+    run_3grid_gci_study,
+    solve_rack_manifold_hydraulics,
+    validate_coolops_against_3d_cht,
+)
 from .climates import generate_year_profile, list_hubs
 from .financials import run_campus_audit, run_global_matrix_benchmark
 from .fleet import build_heterogeneous_cluster, optimize_heterogeneous_fleet
@@ -24,6 +31,7 @@ from .optimizer import STRATEGIES, optimize_single_hour
 from .physics import simulate_n1_fault_transient
 from .reporting import write_executive_html_report
 from .server import serve_http
+from .software_benchmark import run_software_comparison_benchmark
 from .thermophysics import SUPPORTED_COOLANTS
 from .validation import run_full_validation_suite
 
@@ -49,8 +57,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("list-hardware", help="List supported liquid-cooled GPU rack platforms")
     sub.add_parser("list-hubs", help="List global AI data-center climate & TOU tariff hubs")
 
-    p_val = sub.add_parser("validate", help="Run 10-pillar ASHRAE/Gnielinski/AHRI/MPC/Fleet/Ledger validation suite")
+    p_val = sub.add_parser("validate", help="Run 12-pillar ASHRAE/3D-CAD/CHT-FVM/6-Software validation suite")
     p_val.add_argument("--out", default=None)
+
+    p_cad = sub.add_parser("export-cad", help="Export watertight STEP, STL, OBJ/MTL, OpenSCAD & OpenFOAM CAD package")
+    p_cad.add_argument("--out-dir", default="cad_exports")
+
+    p_v3d = sub.add_parser("validate-3d", help="Run 3D CAD export, Roache GCI, 18-tray manifold, 3D FVM parity & 6-software benchmark")
+    p_v3d.add_argument("--cad-dir", default="cad_exports")
+    p_v3d.add_argument("--hours", type=int, default=8760)
+    p_v3d.add_argument("--out", default="cad_validation_report.json")
+    p_v3d.add_argument("--html", default=None, help="Optional path to write interactive 3D CAD & validation HTML viewer")
 
     p_opt = sub.add_parser("optimize-hour", help="Optimize a single hour setpoint with N+1 & dew-point certification")
     p_opt.add_argument("--rack", default="gb200_nvl72")
@@ -138,6 +155,42 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.out:
                 print(json.dumps(rep["summary"], indent=2))
             return 0 if rep["summary"]["all_passed"] else 2
+        if args.cmd == "export-cad":
+            cad_rep = export_full_cad_package(args.out_dir)
+            print(json.dumps({k: v for k, v in cad_rep.items() if k != "exports"}, indent=2))
+            return 0 if (cad_rep["coldplate_watertight_all"] and cad_rep["rack_cdu_watertight_all"]) else 2
+        if args.cmd == "validate-3d":
+            cad_rep = export_full_cad_package(args.cad_dir)
+            gci = run_3grid_gci_study()
+            hyd = solve_rack_manifold_hydraulics()
+            val3d = validate_coolops_against_3d_cht()
+            sw = run_software_comparison_benchmark(hours=args.hours, val3d_summary=val3d)
+            summary_payload = {
+                "schema": "periastra.coolops.cad_3d_validation.v1",
+                "cad_watertight_all": cad_rep["coldplate_watertight_all"] and cad_rep["rack_cdu_watertight_all"],
+                "gci_fine_pct": gci["gci_fine_pct"],
+                "fvm3d_mae_t_j_c": val3d["mae_t_j_c"],
+                "fvm3d_r2_t_j": val3d["r2_t_j"],
+                "speedup_vs_3d_fvm": val3d["speedup_factor_vs_3d_fvm"],
+                "manifold_dp_kpa": hyd["total_rack_dp_kpa"],
+                "savings_vs_legacy_dcim_usd_yr": sw["key_findings"]["savings_vs_legacy_dcim_usd_yr"],
+                "savings_vs_hvac_plant_only_mpc_usd_yr": sw["key_findings"]["savings_vs_hvac_plant_only_mpc_usd_yr"],
+            }
+            full_rep = {
+                "summary": summary_payload,
+                "cad": cad_rep,
+                "gci": gci,
+                "manifold_hydraulics": hyd,
+                "cross_validation_3d": val3d,
+                "software_benchmark": sw,
+                "certificate": sign_certificate(summary_payload),
+            }
+            _write_json(args.out, full_rep)
+            if args.html:
+                write_cad_validation_html(full_rep, args.html)
+                print(f"Wrote interactive 3D CAD & validation HTML: {args.html}")
+            print(json.dumps(summary_payload, indent=2))
+            return 0
         if args.cmd == "optimize-hour":
             plat = get_rack_platform(args.rack)
             dec = optimize_single_hour(

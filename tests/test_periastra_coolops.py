@@ -15,6 +15,7 @@ from periastra_coolops import (
     calibrate_rack_from_telemetry,
     dew_point_c,
     evaluate_rack_steady,
+    export_full_cad_package,
     fluid_properties,
     generate_realistic_bms_telemetry,
     generate_year_profile,
@@ -24,12 +25,18 @@ from periastra_coolops import (
     minimum_condensation_safe_tsup,
     optimize_heterogeneous_fleet,
     optimize_single_hour,
+    render_cad_validation_html,
     render_executive_html_report,
+    run_3grid_gci_study,
     run_campus_audit,
     run_full_validation_suite,
     run_shadow_mode_replay,
+    run_software_comparison_benchmark,
+    sign_certificate,
     simulate_n1_fault_transient,
+    solve_rack_manifold_hydraulics,
     solve_receding_horizon_mpc,
+    validate_coolops_against_3d_cht,
     verify_certificate,
 )
 from periastra_coolops.server import (
@@ -43,10 +50,10 @@ from periastra_coolops.server import (
 
 
 class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
-    def test_01_full_10_pillar_published_validation_suite(self) -> None:
+    def test_01_full_12_pillar_published_validation_suite(self) -> None:
         rep = run_full_validation_suite()
         self.assertTrue(rep["summary"]["all_passed"], f"Failed pillars: {[p for p in rep['pillars'] if not p['passed']]}")
-        self.assertEqual(rep["summary"]["pillars_passed"], 10)
+        self.assertEqual(rep["summary"]["pillars_passed"], 12)
         ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
 
@@ -217,6 +224,57 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
             evaluate_rack_steady(gb, t_sup_c=25.0, flow_frac=1.0, coolant="liquid_nitrogen")
         st_bad, _ = handle_audit_request({"n_hours": 5})
         self.assertEqual(st_bad, 400)
+
+    def test_13_watertight_cad_multi_format_export(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            res = export_full_cad_package(td)
+            self.assertTrue(res["coldplate_watertight_all"])
+            self.assertTrue(res["rack_cdu_watertight_all"])
+            self.assertGreaterEqual(res["coldplate_parts"], 100)
+            self.assertGreaterEqual(res["rack_cdu_parts"], 70)
+            step_txt = Path(res["exports"]["coldplate_step"]["path"]).read_text(encoding="utf-8")
+            self.assertIn("ISO-10303-21;", step_txt)
+            self.assertIn("CLOSED_SHELL", step_txt)
+            self.assertTrue(Path(res["exports"]["coldplate_stl"]["path"]).stat().st_size > 10_000)
+            self.assertTrue(Path(res["exports"]["rack_cdu_obj"]["obj_path"]).exists())
+            self.assertTrue((Path(res["exports"]["openfoam_case"]["case_dir"]) / "system" / "blockMeshDict").exists())
+
+    def test_14_3d_cht_gci_manifold_and_coolops_parity(self) -> None:
+        gci = run_3grid_gci_study()
+        self.assertLess(gci["gci_fine_pct"], 1.5)
+        self.assertLess(gci["fine_solution"]["first_law_rel_err"], 1e-7)
+        hyd = solve_rack_manifold_hydraulics()
+        self.assertLess(hyd["mass_conservation_rel_err"], 1e-12)
+        self.assertGreater(hyd["total_rack_dp_kpa"], 120.0)
+        val3d = validate_coolops_against_3d_cht()
+        self.assertLess(val3d["mae_t_j_c"], 2.0)
+        self.assertLess(val3d["mae_t_ret_c"], 0.8)
+        self.assertGreater(val3d["speedup_factor_vs_3d_fvm"], 2000.0)
+
+    def test_15_six_software_benchmark_and_3d_html_viewer(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            cad_rep = export_full_cad_package(td)
+            gci = run_3grid_gci_study()
+            hyd = solve_rack_manifold_hydraulics()
+            val3d = validate_coolops_against_3d_cht()
+            sw = run_software_comparison_benchmark(hours=168, val3d_summary=val3d)
+            kf = sw["key_findings"]
+            self.assertGreater(kf["savings_vs_legacy_dcim_usd_yr"], 0.0)
+            self.assertGreater(kf["savings_vs_hvac_plant_only_mpc_usd_yr"], 0.0)
+            self.assertEqual(kf["periastra_n1_fail_hrs_yr"], 0.0)
+            self.assertGreater(kf["hvac_plant_only_mpc_n1_fail_hrs_yr"], 0.0)
+            cert = sign_certificate({"schema": "test", "mae": val3d["mae_t_j_c"]})
+            html = render_cad_validation_html({
+                "cad": cad_rep,
+                "gci": gci,
+                "manifold_hydraulics": hyd,
+                "cross_validation_3d": val3d,
+                "software_benchmark": sw,
+                "certificate": cert,
+            })
+            self.assertIn("cadCanvas", html)
+            self.assertIn("EnergyPlus / Modelica", html)
+            self.assertIn(cert["sha256"], html)
 
 
 if __name__ == "__main__":
