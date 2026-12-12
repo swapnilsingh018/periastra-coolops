@@ -200,12 +200,20 @@ def propagate_measurement_uncertainty(
     sig_f = flow_frac * u.flow_rel_sigma
     sig_p = power_cap_frac * u.power_rel_sigma
 
+    # Regime-dependent structural ROM discrepancy uncertainty (calibrated from 10-regime 3D CHT-FVM audit):
+    # baseline 0.65 C in nominal turbulent flow, inflating smoothly in low-flow laminar-transition
+    # (flow_frac < 0.92, where 3D CHT shows +1.98 C at 0.80x) and elevated fouling (> 0.30).
+    low_flow_pen = max(0.0, 0.92 - flow_frac) / 0.12
+    foul_pen = max(0.0, fouling - 0.30) / 0.20
+    sigma_model_c = 0.65 + 0.72 * low_flow_pen + 0.35 * foul_pen
+
     var_tj = (
         (dj_dt * u.rtd_temp_sigma_c) ** 2
         + (dj_df * sig_f) ** 2
         + (dj_dl * fouling_sigma) ** 2
         + (dj_dp * sig_p) ** 2
         + (u.die_sensor_sigma_c ** 2)
+        + (sigma_model_c ** 2)
     )
     var_hbm = (
         (dh_dt * u.rtd_temp_sigma_c) ** 2
@@ -213,11 +221,12 @@ def propagate_measurement_uncertainty(
         + (dh_dl * fouling_sigma) ** 2
         + (dh_dp * sig_p) ** 2
         + (u.die_sensor_sigma_c ** 2)
+        + ((sigma_model_c * 1.05) ** 2)
     )
     sig_tj = math.sqrt(var_tj)
     sig_hbm = math.sqrt(var_hbm)
 
-    # 95% one-sided UCB (1.645 sigma) and 99% one-sided UCB (2.326 sigma)
+    # 95% one-sided UCB (1.645 sigma), 95% two-sided (1.96 sigma), and 99% one-sided UCB (2.326 sigma)
     ucb95_tj = base.t_j_c + 1.645 * sig_tj
     ucb99_tj = base.t_j_c + 2.326 * sig_tj
     ucb95_hbm = base.t_hbm_c + 1.645 * sig_hbm
@@ -239,8 +248,10 @@ def propagate_measurement_uncertainty(
     return {
         "nominal_t_j_c": round(base.t_j_c, 3),
         "nominal_t_hbm_c": round(base.t_hbm_c, 3),
+        "sigma_model_c": round(sigma_model_c, 3),
         "sigma_t_j_c": round(sig_tj, 3),
         "sigma_t_hbm_c": round(sig_hbm, 3),
+        "pi95_halfwidth_t_j_c": round(1.96 * sig_tj, 3),
         "ucb95_t_j_c": round(ucb95_tj, 3),
         "ucb99_t_j_c": round(ucb99_tj, 3),
         "ucb95_t_hbm_c": round(ucb95_hbm, 3),
@@ -264,57 +275,153 @@ def evaluate_ood_abstention(
     calibrated_envelope: Optional[Dict[str, Tuple[float, float]]] = None,
     calibration_rmse_c: float = 0.5,
     coolant: str = "pg25",
+    power_cap_frac: float = 1.0,
+    whitespace_rh_pct: float = 55.0,
 ) -> Dict[str, Any]:
-    """Explicit OOD & uncertainty abstention gate: returns REFUSE_RECOMMENDATION outside safe/validated domain."""
+    """4-tier OOD & uncertainty qualification gate (never silently clamps impossible inputs).
+
+    Confidence Tiers (Investor Qualification Programme Sec. 5):
+      1. RELIABLE              : Strictly inside calibrated envelope, low uncertainty, ample N+1 headroom.
+      2. ELEVATED_UNCERTAINTY  : Inside calibrated envelope & N+1 safe, but near boundary or high sigma.
+      3. CONSERVATIVE_FALLBACK : Calibrated-envelope breach, drift residual, or insufficient UCB95 N+1 margin.
+      4. REFUSE_TO_EVALUATE    : Non-finite, physically impossible, solver-domain breach, or active hard alarm.
+    """
     env = calibrated_envelope or {
         "t_amb_c": (-10.0, 46.0),
         "t_sup_c": (16.0, 38.0),
         "flow_frac": (0.70, 1.35),
         "fouling": (0.0, 0.45),
+        "power_cap_frac": (0.40, 1.05),
+        "whitespace_rh_pct": (10.0, 85.0),
+    }
+    physical_domain = {
+        "t_amb_c": (-25.0, 55.0),
+        "t_sup_c": (10.0, 52.0),
+        "flow_frac": (0.35, 1.50),
+        "fouling": (0.0, 1.0),
+        "power_cap_frac": (0.40, 1.05),
+        "whitespace_rh_pct": (5.0, 99.0),
     }
     reasons: List[str] = []
+    elevated_reasons: List[str] = []
+    refuse_hard = False
 
     if alarm_code != 0:
         reasons.append(f"ACTIVE_FACILITY_ALARM_CODE_{alarm_code}")
-    for name, val in (("t_amb_c", t_amb_c), ("t_sup_c", t_sup_c), ("flow_frac", flow_frac), ("fouling", fouling)):
-        if not math.isfinite(val):
-            reasons.append(f"NONFINITE_{name.upper()}")
-            continue
-        lo, hi = env[name]
-        if val < lo or val > hi:
-            reasons.append(f"OOD_{name.upper()}_OUTSIDE_CALIBRATED_[{lo},{hi}]")
+        refuse_hard = True
 
-    # Boiling / two-phase safety boundary (model is single-phase liquid only!)
-    st = evaluate_rack_steady(platform, t_sup_c=max(14.0, min(42.0, t_sup_c)), flow_frac=max(0.55, min(1.4, flow_frac)), fouling=max(0.0, min(0.8, fouling)), coolant=coolant)
-    if st.t_out_c > 58.0:
+    vals = {
+        "t_amb_c": t_amb_c,
+        "t_sup_c": t_sup_c,
+        "flow_frac": flow_frac,
+        "fouling": fouling,
+        "power_cap_frac": power_cap_frac,
+        "whitespace_rh_pct": whitespace_rh_pct,
+    }
+    for name, val in vals.items():
+        if not isinstance(val, (int, float)) or not math.isfinite(val):
+            reasons.append(f"NONFINITE_{name.upper()}")
+            refuse_hard = True
+            continue
+        p_lo, p_hi = physical_domain[name]
+        if val < p_lo or val > p_hi:
+            reasons.append(f"IMPOSSIBLE_OR_SOLVER_OOD_{name.upper()}_OUTSIDE_[{p_lo},{p_hi}]")
+            refuse_hard = True
+            continue
+        if name in env:
+            lo, hi = env[name]
+            if val < lo or val > hi:
+                reasons.append(f"OOD_{name.upper()}_OUTSIDE_CALIBRATED_[{lo},{hi}]")
+            elif name in ("t_amb_c", "t_sup_c", "flow_frac", "fouling"):
+                span = max(hi - lo, 1e-6)
+                if (val - lo) < 0.08 * span or (hi - val) < 0.08 * span:
+                    elevated_reasons.append(f"NEAR_BOUNDARY_{name.upper()}")
+
+    # NEVER silently clamp impossible inputs into the solver!
+    if refuse_hard:
+        return {
+            "confidence_tier": "REFUSE_TO_EVALUATE",
+            "decision": "REFUSE_RECOMMENDATION",
+            "abstain": True,
+            "reasons": reasons,
+            "elevated_warnings": elevated_reasons,
+            "uq_bounds": None,
+        }
+
+    # Dew-point condensation boundary check
+    t_dew_lim = minimum_condensation_safe_tsup(24.0, whitespace_rh_pct, 2.0)
+    if t_sup_c < t_dew_lim:
+        reasons.append(f"CONDENSATION_DEW_POINT_BREACH (T_sup={t_sup_c:.2f} < {t_dew_lim:.2f} C)")
+
+    # Evaluate exact un-clamped physical state & UQ inside valid solver domain
+    st = evaluate_rack_steady(
+        platform,
+        t_sup_c=t_sup_c,
+        flow_frac=flow_frac,
+        power_cap_frac=power_cap_frac,
+        t_amb_c=t_amb_c,
+        t_wb_c=min(t_amb_c - 2.0, 36.0),
+        fouling=fouling,
+        coolant=coolant,
+    )
+    if st.t_out_c > 58.0 or st.thermal_runaway:
         reasons.append("SINGLE_PHASE_TEMPERATURE_ENVELOPE_EXCEEDED")
+        refuse_hard = True
 
     # 3-sigma physics residual OOD detector against live telemetry
-    if observed_t_j_c is not None and math.isfinite(observed_t_j_c):
-        res_tj = abs(observed_t_j_c - st.t_j_c)
-        if res_tj > max(2.5, 3.5 * calibration_rmse_c):
-            reasons.append(f"PHYSICS_RESIDUAL_TJ_EXCEEDED_3SIGMA ({res_tj:.2f} C)")
-    if observed_t_out_c is not None and math.isfinite(observed_t_out_c):
-        res_out = abs(observed_t_out_c - st.t_out_c)
-        if res_out > max(2.0, 3.5 * calibration_rmse_c):
-            reasons.append(f"ENERGY_BALANCE_RESIDUAL_EXCEEDED ({res_out:.2f} C)")
+    if observed_t_j_c is not None:
+        if not math.isfinite(observed_t_j_c):
+            reasons.append("NONFINITE_OBSERVED_TJ")
+            refuse_hard = True
+        else:
+            res_tj = abs(observed_t_j_c - st.t_j_c)
+            if res_tj > max(2.5, 3.5 * calibration_rmse_c):
+                reasons.append(f"PHYSICS_RESIDUAL_TJ_EXCEEDED_3SIGMA ({res_tj:.2f} C)")
+            elif res_tj > max(1.6, 2.2 * calibration_rmse_c):
+                elevated_reasons.append(f"ELEVATED_TJ_RESIDUAL ({res_tj:.2f} C)")
+    if observed_t_out_c is not None:
+        if not math.isfinite(observed_t_out_c):
+            reasons.append("NONFINITE_OBSERVED_TOUT")
+            refuse_hard = True
+        else:
+            res_out = abs(observed_t_out_c - st.t_out_c)
+            if res_out > max(2.0, 3.5 * calibration_rmse_c):
+                reasons.append(f"ENERGY_BALANCE_RESIDUAL_EXCEEDED ({res_out:.2f} C)")
+            elif res_out > max(1.3, 2.2 * calibration_rmse_c):
+                elevated_reasons.append(f"ELEVATED_TOUT_RESIDUAL ({res_out:.2f} C)")
 
-    # Uncertainty-inflated N+1 safety margin check
+    # Uncertainty-inflated N+1 safety margin check (strictly un-clamped)
     uq = propagate_measurement_uncertainty(
         platform,
-        t_sup_c=max(14.0, min(42.0, t_sup_c)),
-        flow_frac=max(0.55, min(1.4, flow_frac)),
-        fouling=max(0.0, min(0.8, fouling)),
+        t_sup_c=t_sup_c,
+        flow_frac=flow_frac,
+        power_cap_frac=power_cap_frac,
+        fouling=fouling,
         coolant=coolant,
     )
     if not uq["ucb95_n1_survived"]:
         reasons.append(f"UCB95_N1_MARGIN_INSUFFICIENT (peak {uq['ucb95_n1_peak_t_hbm_c']} C)")
+    elif uq["ucb95_hbm_headroom_c"] < 2.0 or uq["sigma_t_j_c"] > 1.8:
+        elevated_reasons.append(
+            f"ELEVATED_UNCERTAINTY_OR_TIGHT_MARGIN (sigma={uq['sigma_t_j_c']} C, headroom={uq['ucb95_hbm_headroom_c']} C)"
+        )
 
     abstain = len(reasons) > 0
+    if refuse_hard:
+        tier = "REFUSE_TO_EVALUATE"
+    elif abstain:
+        tier = "CONSERVATIVE_FALLBACK"
+    elif elevated_reasons:
+        tier = "ELEVATED_UNCERTAINTY"
+    else:
+        tier = "RELIABLE"
+
     return {
+        "confidence_tier": tier,
         "decision": "REFUSE_RECOMMENDATION" if abstain else "ALLOW_ADVISORY_RECOMMENDATION",
         "abstain": abstain,
         "reasons": reasons,
+        "elevated_warnings": elevated_reasons,
         "uq_bounds": uq,
     }
 

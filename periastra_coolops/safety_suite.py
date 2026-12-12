@@ -38,7 +38,13 @@ class IndustrialSafetyConfig:
     operator_approval_token: Optional[str] = None
     max_delta_from_bms_c: float = 1.5           # Hard authority clamp vs existing BMS baseline
     max_slew_c_per_hr: float = 2.0
+    deadband_c: float = 0.20                    # Anti-chatter deadband under noisy telemetry
     max_sensor_age_s: float = 60.0
+    max_clock_skew_s: float = 5.0               # Future-timestamp clock-drift guard
+    max_flatline_samples: int = 6               # Consecutive identical samples -> frozen sensor fault
+    max_step_spike_c: float = 18.0              # Implausible single-cycle jump in T_j / T_sup
+    min_fallback_dwell_steps: int = 3           # Anti-flapping hysteresis dwell after critical trip
+    require_operator_reauth_on_critical: bool = True
     max_valve_mismatch_frac: float = 0.10       # >10% commanded vs measured flow = stuck valve
     max_dp_kpa_trip: float = 290.0              # Blocked manifold hard trip
     max_hx_approach_c: float = 7.5              # CDU/chiller loss indicator
@@ -57,6 +63,41 @@ class IndustrialSafetyGuard:
         self._recent_deltas: List[float] = []
         self._last_cmd_t_sup: Optional[float] = None
         self._last_cmd_flow: Optional[float] = None
+        self._last_timestamp_s: Optional[float] = None
+        self._last_measured_tj: Optional[float] = None
+        self._last_measured_tsup: Optional[float] = None
+        self._flatline_signature: Optional[tuple] = None
+        self._flatline_count: int = 0
+        self._critical_latch: bool = False
+        self._critical_latch_reason: Optional[str] = None
+        self._fallback_dwell_remaining: int = 0
+        self._reauth_history: List[Dict[str, Any]] = []
+
+    def acknowledge_and_reauthorize(self, operator_token: str, reason: str = "OPERATOR_INSPECTED_AND_CLEARED") -> Dict[str, Any]:
+        """Explicit operator re-authorization required to clear a critical safety latch after dwell expiry."""
+        if not operator_token or (self.cfg.operator_approval_token and operator_token != self.cfg.operator_approval_token):
+            return {"cleared": False, "reason": "INVALID_OPERATOR_TOKEN", "critical_latch": self._critical_latch}
+        if self._fallback_dwell_remaining > 0:
+            return {
+                "cleared": False,
+                "reason": f"FALLBACK_DWELL_ACTIVE ({self._fallback_dwell_remaining} steps remaining)",
+                "critical_latch": self._critical_latch,
+            }
+        prev_reason = self._critical_latch_reason
+        self._critical_latch = False
+        self._critical_latch_reason = None
+        self._recent_deltas.clear()
+        self._flatline_count = 0
+        self._flatline_signature = None
+        rec = {"cleared": True, "previous_fault": prev_reason, "reason": reason}
+        self._reauth_history.append(rec)
+        return rec
+
+    def _latch_critical(self, reason: str) -> None:
+        if self.cfg.require_operator_reauth_on_critical:
+            self._critical_latch = True
+            self._critical_latch_reason = reason
+            self._fallback_dwell_remaining = max(self._fallback_dwell_remaining, self.cfg.min_fallback_dwell_steps)
 
     def evaluate_step(
         self,
@@ -81,67 +122,150 @@ class IndustrialSafetyGuard:
         alarm_code: int = 0,
         network_connected: bool = True,
         power_healthy: bool = True,
+        timestamp_s: Optional[float] = None,
+        now_s: Optional[float] = None,
+        power_cap_frac: float = 1.0,
     ) -> Dict[str, Any]:
-        """Evaluate all 11 industrial safety interlocks and determine safe output & write permission."""
+        """Evaluate all industrial safety interlocks (17-fault hardened v0.6.0) and determine safe output."""
         plat = get_rack_platform(rack_id)
         tripped: List[str] = []
 
         # 11. Power or network loss -> immediate pass-through, zero actuator writes
         if (not power_healthy) or (not network_connected):
             tripped.append("POWER_OR_NETWORK_LOSS_BMS_PASSTHROUGH")
+            self._latch_critical("POWER_OR_NETWORK_LOSS")
             return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_BMS_PASSTHROUGH")
 
         # 02a. Sensor non-finite / corrupted reading check
         check_vals = [
             proposed_t_sup_c, proposed_flow_frac, measured_t_sup_c, measured_t_out_c,
             measured_t_j_c, measured_t_hbm_c, measured_flow_frac, measured_dp_kpa,
-            cdu_hx_approach_c, t_amb_c, sensor_age_s,
+            cdu_hx_approach_c, t_amb_c, sensor_age_s, fouling_est, power_cap_frac,
         ]
-        if any(not math.isfinite(v) for v in check_vals) or measured_flow_frac <= 0.05:
+        if any((not isinstance(v, (int, float))) or (not math.isfinite(v)) for v in check_vals) or measured_flow_frac <= 0.05:
             tripped.append("SENSOR_CORRUPT_OR_NAN_FAILSAFE")
+            self._latch_critical("SENSOR_CORRUPT_OR_NAN")
             return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_SENSOR_FAULT")
 
-        # 06. Communication / heartbeat watchdog timeout
+        # 06a. Timestamp monotonicity, duplicate, future clock-skew & watchdog timeout
+        if sensor_age_s < -self.cfg.max_clock_skew_s:
+            tripped.append(f"CLOCK_SKEW_FUTURE_TIMESTAMP ({sensor_age_s:.1f}s)")
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_CLOCK_SKEW")
         if sensor_age_s > self.cfg.max_sensor_age_s:
             tripped.append("COMM_WATCHDOG_TIMEOUT")
             return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_COMM_TIMEOUT")
+        if timestamp_s is not None:
+            if not math.isfinite(timestamp_s):
+                tripped.append("NONFINITE_TIMESTAMP")
+                return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_SENSOR_FAULT")
+            if now_s is not None and (timestamp_s - now_s) > self.cfg.max_clock_skew_s:
+                tripped.append(f"CLOCK_SKEW_FUTURE_TIMESTAMP (+{timestamp_s - now_s:.1f}s)")
+                return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_CLOCK_SKEW")
+            if self._last_timestamp_s is not None:
+                if timestamp_s == self._last_timestamp_s:
+                    tripped.append("DUPLICATE_TELEMETRY_TIMESTAMP")
+                    return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_DUPLICATE_TELEMETRY")
+                if timestamp_s < self._last_timestamp_s:
+                    tripped.append("OUT_OF_ORDER_TELEMETRY_TIMESTAMP")
+                    return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_OUT_OF_ORDER_TELEMETRY")
+            self._last_timestamp_s = timestamp_s
+
+        # 02c. Explicit Engineering-Unit & Thermodynamic Impossibility Integrity Gate (never silently clamp!)
+        if measured_t_sup_c > 52.0 or measured_t_sup_c < 5.0:
+            tripped.append(f"UNIT_MISMATCH_DEGF_OR_IMPOSSIBLE_TSUP ({measured_t_sup_c:.2f} C)")
+            self._latch_critical("IMPOSSIBLE_TSUP")
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_THERMODYNAMIC_OR_UNIT_FAULT")
+        if measured_dp_kpa <= 0.0:
+            tripped.append(f"NEGATIVE_OR_ZERO_DP_IMPOSSIBLE ({measured_dp_kpa:.2f} kPa)")
+            self._latch_critical("NEGATIVE_DP")
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_THERMODYNAMIC_OR_UNIT_FAULT")
+        if power_cap_frac >= 0.30 and measured_t_out_c <= measured_t_sup_c + 0.2:
+            tripped.append(
+                f"THERMAL_INVERSION_FLOW_REVERSAL_OR_SWAPPED_RTDS (T_out={measured_t_out_c:.2f} <= T_sup={measured_t_sup_c:.2f} C)"
+            )
+            self._latch_critical("THERMAL_INVERSION")
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_THERMAL_INVERSION")
+        if measured_t_j_c <= measured_t_sup_c + 1.0 or measured_t_hbm_c <= measured_t_sup_c + 1.0:
+            tripped.append("SECOND_LAW_VIOLATION_DIE_BELOW_COOLANT_SUPPLY")
+            self._latch_critical("SECOND_LAW_VIOLATION")
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_THERMODYNAMIC_OR_UNIT_FAULT")
+
+        # 02d. Frozen / Stuck-Flatline Sensor Detector & Implausible Spike Detector
+        sig = (
+            round(measured_t_j_c, 6),
+            round(measured_t_hbm_c, 6),
+            round(measured_t_out_c, 6),
+            round(measured_dp_kpa, 6),
+        )
+        if sig == self._flatline_signature:
+            self._flatline_count += 1
+        else:
+            self._flatline_signature = sig
+            self._flatline_count = 1
+        if self._flatline_count >= self.cfg.max_flatline_samples:
+            tripped.append(f"SENSOR_FROZEN_FLATLINE_STUCK ({self._flatline_count} identical cycles)")
+            self._latch_critical("SENSOR_FROZEN_FLATLINE")
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_SENSOR_FROZEN")
+
+        if self._last_measured_tj is not None and abs(measured_t_j_c - self._last_measured_tj) > self.cfg.max_step_spike_c:
+            tripped.append(f"SENSOR_SPIKE_IMPLAUSIBLE_TJ ({self._last_measured_tj:.1f} -> {measured_t_j_c:.1f} C)")
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_SENSOR_SPIKE")
+        if self._last_measured_tsup is not None and abs(measured_t_sup_c - self._last_measured_tsup) > 10.0:
+            tripped.append(f"SENSOR_SPIKE_IMPLAUSIBLE_TSUP ({self._last_measured_tsup:.1f} -> {measured_t_sup_c:.1f} C)")
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_SENSOR_SPIKE")
+        self._last_measured_tj = measured_t_j_c
+        self._last_measured_tsup = measured_t_sup_c
 
         # 01. CDU pump failure (N+1 or N+0)
         if active_pumps < installed_pumps:
             tripped.append(f"CDU_PUMP_FAILURE ({active_pumps}/{installed_pumps} active)")
             if active_pumps <= max(1, installed_pumps - 2):
-                # 2-of-3 pump loss -> immediate hardware BMS handoff
+                # 2-of-3 pump loss -> immediate hardware BMS handoff & latch
+                self._latch_critical("MULTI_PUMP_LOSS")
                 return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_MULTI_PUMP_LOSS")
 
         # 04a. Blocked coolant pathway (high dP + depressed flow)
         if measured_dp_kpa > self.cfg.max_dp_kpa_trip or (measured_dp_kpa > 235.0 and measured_flow_frac < 0.85):
             tripped.append("BLOCKED_COOLANT_PATHWAY_HIGH_DP")
+            self._latch_critical("BLOCKED_PATHWAY")
             return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_BLOCKED_PATHWAY")
 
-        # 04b. Unexpected LOW differential pressure (coolant leak, ruptured UQD, open bypass or dead dP sensor)
-        if measured_flow_frac >= 0.75:
+        # 04b. Unexpected LOW or HIGH relative differential pressure (coolant leak, ruptured UQD,
+        # open bypass, psi unit mismatch, OR partial manifold/strainer blockage below absolute 290 kPa!)
+        # Extended down to flow_frac >= 0.45 with zero silent clamping of out-of-range parameters!
+        if 0.45 <= measured_flow_frac <= 1.50 and 10.0 <= measured_t_sup_c <= 52.0 and 0.0 <= fouling_est <= 1.0:
             exp_st = evaluate_rack_steady(
                 plat,
-                t_sup_c=max(16.0, min(40.0, measured_t_sup_c)),
+                t_sup_c=measured_t_sup_c,
                 flow_frac=measured_flow_frac,
-                fouling=max(0.0, min(0.45, fouling_est)),
+                power_cap_frac=max(0.40, min(1.05, power_cap_frac)),
+                fouling=fouling_est,
                 coolant=coolant,
             )
             if measured_dp_kpa < 0.65 * exp_st.pressure_drop_kpa:
                 tripped.append(
                     f"LOW_DP_COOLANT_LEAK_OR_BYPASS ({measured_dp_kpa:.1f} vs {exp_st.pressure_drop_kpa:.1f} kPa)"
                 )
+                self._latch_critical("COOLANT_LEAK_OR_BYPASS")
                 return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_COOLANT_LEAK_OR_BYPASS")
+            if measured_dp_kpa > 1.45 * exp_st.pressure_drop_kpa:
+                tripped.append(
+                    f"HIGH_DP_PARTIAL_BLOCKAGE_OR_FOULED_STRAINER ({measured_dp_kpa:.1f} vs {exp_st.pressure_drop_kpa:.1f} kPa)"
+                )
+                self._latch_critical("PARTIAL_BLOCKAGE_HIGH_DP")
+                return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_BLOCKED_PATHWAY")
 
         # 03. Stuck control valve (measured flow diverges from previous commanded flow > 10%)
         if self._last_cmd_flow is not None and active_pumps == installed_pumps:
             if abs(measured_flow_frac - self._last_cmd_flow) > self.cfg.max_valve_mismatch_frac:
                 tripped.append("STUCK_VALVE_ACTUATOR_MISMATCH")
+                self._latch_critical("STUCK_VALVE")
                 return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_STUCK_VALVE")
 
         # 05. CDU / Chiller loss (excessive heat-exchanger approach temperature)
         if cdu_hx_approach_c > self.cfg.max_hx_approach_c:
             tripped.append("CDU_CHILLER_HX_APPROACH_BREACH")
+            self._latch_critical("CHILLER_LOSS")
             return self._passthrough(bms_baseline_t_sup_c, tripped, "FAILSAFE_CHILLER_LOSS")
 
         # 08. Abnormal thermal condition or dew-point condensation risk
@@ -150,9 +274,10 @@ class IndustrialSafetyGuard:
         )
         if measured_t_hbm_c >= self.cfg.max_hbm_pre_alarm_c or measured_t_j_c >= (plat.t_j_wall_c - 1.5):
             tripped.append("ABNORMAL_THERMAL_PRE_WALL_OVERRIDE")
+            self._latch_critical("THERMAL_PRE_WALL_OVERRIDE")
             return self._passthrough(min(bms_baseline_t_sup_c, 22.0), tripped, "FAILSAFE_THERMAL_OVERRIDE")
 
-        # 02b & 09. Independent physics residual (sensor drift) & OOD abstention gate
+        # 02b & 09. Independent physics residual (sensor drift) & 4-tier OOD abstention gate
         ood = evaluate_ood_abstention(
             plat,
             t_sup_c=measured_t_sup_c,
@@ -163,12 +288,22 @@ class IndustrialSafetyGuard:
             observed_t_out_c=measured_t_out_c,
             alarm_code=alarm_code,
             coolant=coolant,
+            power_cap_frac=max(0.40, min(1.05, power_cap_frac)),
         )
         if ood["abstain"]:
             tripped.extend(ood["reasons"])
             return self._passthrough(bms_baseline_t_sup_c, tripped, "REFUSE_RECOMMENDATION_OOD_OR_DRIFT")
 
-        # Apply bounded supervisory clamps (dew-point, BMS delta authority, slew-rate, oscillation damper)
+        # Anti-flapping dwell & critical-fault latch check: NEVER auto-resume writes after a critical fault!
+        if self._fallback_dwell_remaining > 0:
+            self._fallback_dwell_remaining -= 1
+        if self._critical_latch:
+            tripped.append(
+                f"CRITICAL_LATCH_AWAITING_OPERATOR_REAUTH ({self._critical_latch_reason}, dwell_rem={self._fallback_dwell_remaining})"
+            )
+            return self._passthrough(bms_baseline_t_sup_c, tripped, "LATCHED_FALLBACK_AWAITING_OPERATOR_REAUTH")
+
+        # Apply bounded supervisory clamps (dew-point, BMS delta authority, deadband, slew-rate, oscillation damper)
         cmd_t = proposed_t_sup_c
         cmd_f = proposed_flow_frac
         if cmd_t < t_dew_lim:
@@ -182,9 +317,12 @@ class IndustrialSafetyGuard:
             cmd_t = round(max(lo_auth, min(hi_auth, cmd_t)), 2)
             tripped.append("BMS_AUTHORITY_BOUND_CLAMP")
 
-        # Slew-rate limiter & 10. Controller oscillation lockout
+        # Anti-chatter deadband + Slew-rate limiter + 10. Controller oscillation lockout
         if self._last_cmd_t_sup is not None:
             dt = cmd_t - self._last_cmd_t_sup
+            if abs(dt) < self.cfg.deadband_c:
+                cmd_t = self._last_cmd_t_sup
+                dt = 0.0
             if abs(dt) > self.cfg.max_slew_c_per_hr:
                 cmd_t = round(self._last_cmd_t_sup + max(-self.cfg.max_slew_c_per_hr, min(self.cfg.max_slew_c_per_hr, dt)), 2)
                 tripped.append("SLEW_RATE_CLAMP")
@@ -207,6 +345,7 @@ class IndustrialSafetyGuard:
                         "authority_mode": self.cfg.authority_mode,
                         "recommended_t_sup_c": round(cmd_t, 2),
                         "recommended_flow_frac": round(cmd_f, 3),
+                        "confidence_tier": ood["confidence_tier"],
                         "interlocks": tripped,
                     }
 
@@ -228,6 +367,7 @@ class IndustrialSafetyGuard:
             "authority_mode": self.cfg.authority_mode,
             "recommended_t_sup_c": round(cmd_t, 2),
             "recommended_flow_frac": round(cmd_f, 3),
+            "confidence_tier": ood["confidence_tier"],
             "interlocks": tripped,
         }
 

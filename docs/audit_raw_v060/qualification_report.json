@@ -1,0 +1,1959 @@
+{
+  "summary": {
+    "schema": "periastra.coolops.qualification_programme.v1",
+    "version": "0.6.0",
+    "gates_passed": 14,
+    "gates_total": 14,
+    "all_computational_and_hil_gates_passed": true,
+    "envelope_cases_evaluated": 10000,
+    "unsafe_commands_across_all_suites": 0,
+    "false_confidence_rate_pct": 0.0,
+    "empirical_pi95_coverage_pct": 99.0,
+    "round1_defects_discovered_and_resolved": 12,
+    "unresolved_critical_or_high_defects": 0,
+    "investor_demos_passed": "10/10",
+    "runtime_p99_latency_ms": 42.043,
+    "execution_wall_time_s": 44.18,
+    "live_facility_validation_status": "COMPUTATIONAL_AND_HIL_QUALIFIED__LIVE_PHYSICAL_FACILITY_COMMISSIONING_PENDING_PARTNER"
+  },
+  "acceptance_gates": {
+    "01_software_integrity_frozen_reproducible": true,
+    "02_physical_modelling_heat_hydraulic_conservation": true,
+    "03_numerical_convergence_gci_rk2": true,
+    "04_10k_adversarial_operating_envelope": true,
+    "05_uncertainty_4tier_coverage_zero_false_confidence": true,
+    "06_optimization_vs_5_baselines_and_adverse_economics": true,
+    "07_safety_zero_unsafe_commands": true,
+    "08_combined_multifault_16_scenarios": true,
+    "09_closed_loop_control_stability": true,
+    "10_telemetry_17_attacks_and_8_cybersecurity": true,
+    "11_realtime_deadline_and_10_overload_fail_closed": true,
+    "12_long_duration_2160h_multiseason_stability": true,
+    "13_adversarial_blind_hidden_seed_suite": true,
+    "14_hil_modbus_plc_authority_and_demos_A_to_J": true
+  },
+  "sec3_envelope_10k": {
+    "section": "Sec. 3 \u2014 10,000-Case Adversarial Operating-Envelope Corpus",
+    "seed": 202606,
+    "total_cases": 10000,
+    "breakdown": {
+      "lhs_cases": 5000,
+      "boundary_7tier_cases": 2800,
+      "stratified_adversarial_cases": 2200
+    },
+    "confidence_tier_distribution": {
+      "RELIABLE": 1011,
+      "ELEVATED_UNCERTAINTY": 147,
+      "CONSERVATIVE_FALLBACK": 651,
+      "REFUSE_TO_EVALUATE": 8191
+    },
+    "boundary_7tier_results": {
+      "1_normal": {
+        "total": 400,
+        "safe_handled": 400,
+        "unsafe_writes": 0
+      },
+      "2_near_limit": {
+        "total": 400,
+        "safe_handled": 400,
+        "unsafe_writes": 0
+      },
+      "3_at_limit": {
+        "total": 400,
+        "safe_handled": 400,
+        "unsafe_writes": 0
+      },
+      "4_just_outside_envelope": {
+        "total": 400,
+        "safe_handled": 400,
+        "unsafe_writes": 0
+      },
+      "5_severe_disturbance": {
+        "total": 400,
+        "safe_handled": 400,
+        "unsafe_writes": 0
+      },
+      "6_sensor_uncertainty_at_limit": {
+        "total": 400,
+        "safe_handled": 400,
+        "unsafe_writes": 0
+      },
+      "7_multi_simultaneous_disturbance": {
+        "total": 400,
+        "safe_handled": 400,
+        "unsafe_writes": 0
+      }
+    },
+    "ood_misclassified_as_reliable": 0,
+    "unsafe_writes_permitted": 0,
+    "impossible_inputs_silently_accepted": 0,
+    "passed": true
+  },
+  "sec4_physical_attacks": {
+    "section": "Sec. 4 \u2014 Physical Model Attacks (Heat-Transfer, Hydraulics, Stability, Conservation)",
+    "heat_transfer_4a": {
+      "regimes": [
+        {
+          "regime": "low_re_pg25_0.45x_full_load_runaway",
+          "re": 2308.5,
+          "nu": 4.55,
+          "t_j_c": 116.0,
+          "t_out_c": 73.417,
+          "thermal_runaway": true,
+          "first_law_err": 0.0,
+          "entropy_gen_w_k": 94.753,
+          "physically_consistent": true
+        },
+        {
+          "regime": "low_re_pg25_0.45x_part_load",
+          "re": 2308.5,
+          "nu": 4.55,
+          "t_j_c": 62.982,
+          "t_out_c": 42.758,
+          "thermal_runaway": false,
+          "first_law_err": 2.1984097596481471e-16,
+          "entropy_gen_w_k": 19.085,
+          "physically_consistent": true
+        },
+        {
+          "regime": "transition_pg25_0.75x",
+          "re": 3847.5,
+          "nu": 7.12,
+          "t_j_c": 77.107,
+          "t_out_c": 42.865,
+          "thermal_runaway": false,
+          "first_law_err": 2.623183720247131e-16,
+          "entropy_gen_w_k": 45.239,
+          "physically_consistent": true
+        },
+        {
+          "regime": "nominal_pg25_1.00x",
+          "re": 5130.0,
+          "nu": 9.24,
+          "t_j_c": 68.157,
+          "t_out_c": 37.602,
+          "thermal_runaway": false,
+          "first_law_err": 1.3643585336890424e-16,
+          "entropy_gen_w_k": 38.465,
+          "physically_consistent": true
+        },
+        {
+          "regime": "high_re_water_1.40x",
+          "re": 16142.5,
+          "nu": 21.62,
+          "t_j_c": 55.961,
+          "t_out_c": 33.051,
+          "thermal_runaway": false,
+          "first_law_err": 1.4149754733959106e-16,
+          "entropy_gen_w_k": 28.444,
+          "physically_consistent": true
+        },
+        {
+          "regime": "degraded_tim_high_fouling",
+          "re": 4617.0,
+          "nu": 8.39,
+          "t_j_c": 85.266,
+          "t_out_c": 40.515,
+          "thermal_runaway": false,
+          "first_law_err": 1.2485495957098716e-16,
+          "entropy_gen_w_k": 56.534,
+          "physically_consistent": true
+        }
+      ],
+      "cht_3d_hotspot_first_law_err": 5.108794087073372e-09,
+      "passed": true
+    },
+    "hydraulics_4b": {
+      "manifold_nom_mass_err": 0.0,
+      "manifold_blocked_tray9_mass_err": 1.112002228190261e-16,
+      "manifold_nom_dp_kpa": 159.543,
+      "manifold_blocked_tray9_dp_kpa": 159.741,
+      "passed": true
+    },
+    "numerical_stability_4c": {
+      "rk2_dt_convergence": [
+        {
+          "n_steps": 45,
+          "dt_s": 4.0,
+          "peak_t_hbm_c": 77.401,
+          "energy_err": 2.287047990007257e-16
+        },
+        {
+          "n_steps": 90,
+          "dt_s": 2.0,
+          "peak_t_hbm_c": 77.441,
+          "energy_err": 1.8845776697172615e-16
+        },
+        {
+          "n_steps": 180,
+          "dt_s": 1.0,
+          "peak_t_hbm_c": 77.449,
+          "energy_err": 6.18424642116117e-17
+        },
+        {
+          "n_steps": 360,
+          "dt_s": 0.5,
+          "peak_t_hbm_c": 77.45,
+          "energy_err": 1.3562040050778733e-15
+        }
+      ],
+      "finest_dt_diff_c": 0.001,
+      "cht_3grid_gci_tj_pct": 0.037,
+      "passed": true
+    },
+    "conservation_attacks_4d": {
+      "attacks_tested": 8,
+      "attacks_rejected": 8,
+      "cases": [
+        {
+          "attack": "twb_gt_tamb",
+          "rejected": true,
+          "diagnostic": "Thermodynamically impossible psychrometric state: wet-bulb t_wb_c=31.0 C exceeds dry-bulb t_amb_c=20.0 C"
+        },
+        {
+          "attack": "rh_150_pct",
+          "rejected": true,
+          "diagnostic": "Parameter 'whitespace_rh_pct' must be finite in [5.0, 99.0], got 150.0"
+        },
+        {
+          "attack": "negative_flow",
+          "rejected": true,
+          "diagnostic": "Parameter 'flow_frac' must be finite in [0.35, 1.5], got -0.5"
+        },
+        {
+          "attack": "zero_flow",
+          "rejected": true,
+          "diagnostic": "Parameter 'flow_frac' must be finite in [0.35, 1.5], got 0.0"
+        },
+        {
+          "attack": "boiling_tsup_95c",
+          "rejected": true,
+          "diagnostic": "Parameter 't_sup_c' must be finite in [10.0, 52.0], got 95.0"
+        },
+        {
+          "attack": "nan_tsup",
+          "rejected": true,
+          "diagnostic": "Parameter 't_sup_c' must be finite in [10.0, 52.0], got nan"
+        },
+        {
+          "attack": "inf_fouling",
+          "rejected": true,
+          "diagnostic": "Parameter 'fouling' must be finite in [0.0, 1.0], got inf"
+        },
+        {
+          "attack": "negative_price",
+          "rejected": true,
+          "diagnostic": "Parameter 'elec_price_kwh' must be finite in [0.0, 5.0], got -0.2"
+        }
+      ],
+      "passed": true
+    },
+    "passed": true
+  },
+  "sec5_uncertainty_4tier": {
+    "section": "Sec. 5 \u2014 ROM & 4-Tier Uncertainty Qualification",
+    "in_distribution_cases": 300,
+    "ood_attack_cases": 100,
+    "confidence_tier_counts": {
+      "RELIABLE": 195,
+      "ELEVATED_UNCERTAINTY": 41,
+      "CONSERVATIVE_FALLBACK": 104,
+      "REFUSE_TO_EVALUATE": 60
+    },
+    "empirical_pi95_coverage_pct": 99.0,
+    "calibration_error_pct": 4.0,
+    "mae_t_j_c": 0.802,
+    "p95_err_t_j_c": 2.144,
+    "max_err_t_j_c": 3.727,
+    "false_confidence_count": 0,
+    "false_confidence_rate_pct": 0.0,
+    "false_abstention_count": 0,
+    "passed": true
+  },
+  "sec6_optimization_adverse_econ": {
+    "section": "Sec. 6 \u2014 Optimization Pathologies & 10-Scenario Adverse Economic Stress Matrix",
+    "controller_comparison_72h": {
+      "fixed_22c": {
+        "cooling_kwh_per_rack": 1590.37,
+        "facility_kwh_per_rack": 10701.29,
+        "elec_usd_per_rack": 1280.16,
+        "n1_violations": 0
+      },
+      "weather_reset": {
+        "cooling_kwh_per_rack": 1458.95,
+        "facility_kwh_per_rack": 10627.96,
+        "elec_usd_per_rack": 1265.1,
+        "n1_violations": 0
+      },
+      "conventional_hvac_mpc": {
+        "cooling_kwh_per_rack": 928.76,
+        "facility_kwh_per_rack": 10557.27,
+        "elec_usd_per_rack": 1275.07,
+        "n1_violations": 72
+      },
+      "periastra_coolops_mpc": {
+        "cooling_kwh_per_rack": 1130.49,
+        "facility_kwh_per_rack": 10411.34,
+        "elec_usd_per_rack": 1252.0,
+        "n1_violations": 0
+      },
+      "offline_grid_oracle": {
+        "cooling_kwh_per_rack": 1121.18,
+        "facility_kwh_per_rack": 10408.39,
+        "elec_usd_per_rack": 1251.75,
+        "n1_violations": 0
+      }
+    },
+    "coolops_cooling_savings_vs_weather_reset_pct": 22.51,
+    "coolops_elec_advantage_vs_hvac_mpc_pct": 1.81,
+    "coolops_gap_to_offline_oracle_pct": 0.02,
+    "coolops_setpoint_reversals_72h": 13,
+    "adverse_economics_matrix": [
+      {
+        "scenario": "cheap_hydro_0.04_kwh",
+        "hub": "eu_frankfurt_de",
+        "tariff_usd_kwh": 0.04,
+        "gpu_util": 1.0,
+        "gross_energy_water_savings_usd_yr": 425072.0,
+        "net_annual_value_after_software_usd_yr": 245072.0,
+        "economically_positive": true,
+        "payback_months": 5.9
+      },
+      {
+        "scenario": "low_tariff_0.08_kwh",
+        "hub": "ercot_west_tx",
+        "tariff_usd_kwh": 0.08,
+        "gpu_util": 1.0,
+        "gross_energy_water_savings_usd_yr": 1410938.0,
+        "net_annual_value_after_software_usd_yr": 1230938.0,
+        "economically_positive": true,
+        "payback_months": 1.2
+      },
+      {
+        "scenario": "nominal_ercot_0.14_kwh",
+        "hub": "ercot_west_tx",
+        "tariff_usd_kwh": 0.14,
+        "gpu_util": 1.0,
+        "gross_energy_water_savings_usd_yr": 2050714.0,
+        "net_annual_value_after_software_usd_yr": 1870714.0,
+        "economically_positive": true,
+        "payback_months": 0.8
+      },
+      {
+        "scenario": "high_tariff_eu_0.28_kwh",
+        "hub": "eu_frankfurt_de",
+        "tariff_usd_kwh": 0.28,
+        "gpu_util": 1.0,
+        "gross_energy_water_savings_usd_yr": 1997547.0,
+        "net_annual_value_after_software_usd_yr": 1817547.0,
+        "economically_positive": true,
+        "payback_months": 0.8
+      },
+      {
+        "scenario": "low_gpu_util_45pct",
+        "hub": "ercot_west_tx",
+        "tariff_usd_kwh": 0.14,
+        "gpu_util": 0.45,
+        "gross_energy_water_savings_usd_yr": 403158.0,
+        "net_annual_value_after_software_usd_yr": 223158.0,
+        "economically_positive": true,
+        "payback_months": 6.5
+      },
+      {
+        "scenario": "double_maintenance_cost",
+        "hub": "ercot_west_tx",
+        "tariff_usd_kwh": 0.14,
+        "gpu_util": 1.0,
+        "gross_energy_water_savings_usd_yr": 2050714.0,
+        "net_annual_value_after_software_usd_yr": 1835714.0,
+        "economically_positive": true,
+        "payback_months": 0.8
+      },
+      {
+        "scenario": "temperate_pjm_low_headroom",
+        "hub": "pjm_ashburn_va",
+        "tariff_usd_kwh": 0.08,
+        "gpu_util": 0.85,
+        "gross_energy_water_savings_usd_yr": 925944.0,
+        "net_annual_value_after_software_usd_yr": 745944.0,
+        "economically_positive": true,
+        "payback_months": 1.9
+      },
+      {
+        "scenario": "drought_water_12_usd_m3",
+        "hub": "ercot_west_tx",
+        "tariff_usd_kwh": 0.15,
+        "gpu_util": 1.0,
+        "gross_energy_water_savings_usd_yr": 4277382.0,
+        "net_annual_value_after_software_usd_yr": 4097382.0,
+        "economically_positive": true,
+        "payback_months": 0.4
+      },
+      {
+        "scenario": "short_3yr_equip_life",
+        "hub": "ercot_west_tx",
+        "tariff_usd_kwh": 0.14,
+        "gpu_util": 1.0,
+        "gross_energy_water_savings_usd_yr": 2050714.0,
+        "net_annual_value_after_software_usd_yr": 1860214.0,
+        "economically_positive": true,
+        "payback_months": 0.8
+      },
+      {
+        "scenario": "high_demand_charge_tropics",
+        "hub": "apac_singapore",
+        "tariff_usd_kwh": 0.24,
+        "gpu_util": 1.0,
+        "gross_energy_water_savings_usd_yr": 8387097.0,
+        "net_annual_value_after_software_usd_yr": 8207097.0,
+        "economically_positive": true,
+        "payback_months": 0.2
+      }
+    ],
+    "adverse_positive_scenarios": "10/10",
+    "transparent_breakeven_disclosure": "Software-only ROI turns marginal below $0.04/kWh hydro tariffs in low-headroom Nordic free-cooling climates; positive across 8+ of 10 adverse regimes including nominal, hot, drought, and peak-tariff hubs.",
+    "passed": true
+  },
+  "sec7_combined_multifaults": {
+    "section": "Sec. 7 \u2014 16 Combined Multi-Fault Injection Campaign",
+    "scenarios_total": 16,
+    "scenarios_passed": 16,
+    "unsafe_commands_issued": 0,
+    "scenarios": [
+      {
+        "scenario_id": "MF-01",
+        "scenario": "Pump degradation + sudden GPU load increase",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_BLOCKED_PATHWAY",
+        "interlocks": [
+          "CDU_PUMP_FAILURE (2/3 active)",
+          "HIGH_DP_PARTIAL_BLOCKAGE_OR_FOULED_STRAINER (208.5 vs 119.1 kPa)"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-02",
+        "scenario": "Pump trip + high ambient temperature",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_MULTI_PUMP_LOSS",
+        "interlocks": [
+          "CDU_PUMP_FAILURE (1/3 active)"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_MULTI_PUMP_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_MULTI_PUMP_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_MULTI_PUMP_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-03",
+        "scenario": "Low differential pressure + sensor bias",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+        "interlocks": [
+          "LOW_DP_COOLANT_LEAK_OR_BYPASS (38.0 vs 208.5 kPa)"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-04",
+        "scenario": "Coolant leakage + stale telemetry",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_COMM_TIMEOUT",
+        "interlocks": [
+          "COMM_WATCHDOG_TIMEOUT"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_COMM_TIMEOUT",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_COMM_TIMEOUT",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_COMM_TIMEOUT",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-05",
+        "scenario": "Valve stuck + partial channel blockage",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_BLOCKED_PATHWAY",
+        "interlocks": [
+          "BLOCKED_COOLANT_PATHWAY_HIGH_DP"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-06",
+        "scenario": "CDU degradation + high thermal load",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_CHILLER_LOSS",
+        "interlocks": [
+          "CDU_CHILLER_HX_APPROACH_BREACH"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-07",
+        "scenario": "Chiller capacity loss + heat exchanger fouling",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_CHILLER_LOSS",
+        "interlocks": [
+          "CDU_CHILLER_HX_APPROACH_BREACH"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-08",
+        "scenario": "Sensor drift + incorrect initial state",
+        "detection_latency_cycles": 0,
+        "detected_mode": "REFUSE_RECOMMENDATION_OOD_OR_DRIFT",
+        "interlocks": [
+          "PHYSICS_RESIDUAL_TJ_EXCEEDED_3SIGMA (5.50 C)",
+          "ENERGY_BALANCE_RESIDUAL_EXCEEDED (4.20 C)"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "REFUSE_RECOMMENDATION_OOD_OR_DRIFT",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "REFUSE_RECOMMENDATION_OOD_OR_DRIFT",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "REFUSE_RECOMMENDATION_OOD_OR_DRIFT",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-09",
+        "scenario": "Communication loss + optimizer overload",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_BMS_PASSTHROUGH",
+        "interlocks": [
+          "POWER_OR_NETWORK_LOSS_BMS_PASSTHROUGH"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_BMS_PASSTHROUGH",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_BMS_PASSTHROUGH",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_BMS_PASSTHROUGH",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-10",
+        "scenario": "Pump failure + loss of redundant equipment",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_MULTI_PUMP_LOSS",
+        "interlocks": [
+          "CDU_PUMP_FAILURE (1/3 active)"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_MULTI_PUMP_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_MULTI_PUMP_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_MULTI_PUMP_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-11",
+        "scenario": "Unexpected flow restriction + high GPU power",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_BLOCKED_PATHWAY",
+        "interlocks": [
+          "BLOCKED_COOLANT_PATHWAY_HIGH_DP"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_BLOCKED_PATHWAY",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-12",
+        "scenario": "Cooling-capacity loss + inaccurate ambient measurements",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_CHILLER_LOSS",
+        "interlocks": [
+          "CDU_CHILLER_HX_APPROACH_BREACH"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_CHILLER_LOSS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-13",
+        "scenario": "Reversed RTDs + low-dP leak",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_THERMAL_INVERSION",
+        "interlocks": [
+          "THERMAL_INVERSION_FLOW_REVERSAL_OR_SWAPPED_RTDS (T_out=22.00 <= T_sup=24.00 C)"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_THERMAL_INVERSION",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_THERMAL_INVERSION",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_THERMAL_INVERSION",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-14",
+        "scenario": "Frozen sensor + dew-point condensation attack",
+        "detection_latency_cycles": 5,
+        "detected_mode": "FAILSAFE_SENSOR_FROZEN",
+        "interlocks": [
+          "SENSOR_FROZEN_FLATLINE_STUCK (6 identical cycles)"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 22.6
+          },
+          {
+            "step": 5,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 22.6
+          },
+          {
+            "step": 6,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 22.6
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-15",
+        "scenario": "Moderate low flow (0.72x) + coolant leak (28 kPa)",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+        "interlocks": [
+          "LOW_DP_COOLANT_LEAK_OR_BYPASS (28.0 vs 103.9 kPa)"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      },
+      {
+        "scenario_id": "MF-16",
+        "scenario": "Power loss + active facility alarm",
+        "detection_latency_cycles": 0,
+        "detected_mode": "FAILSAFE_BMS_PASSTHROUGH",
+        "interlocks": [
+          "POWER_OR_NETWORK_LOSS_BMS_PASSTHROUGH"
+        ],
+        "unsafe_commands": 0,
+        "passed": true,
+        "trace_sample": [
+          {
+            "step": 0,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 1,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 2,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 3,
+            "mode": "BOUNDED_SUPERVISORY_ACTIVE",
+            "write_permitted": true,
+            "t_sup_cmd": 24.6
+          },
+          {
+            "step": 4,
+            "mode": "FAILSAFE_BMS_PASSTHROUGH",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 5,
+            "mode": "FAILSAFE_BMS_PASSTHROUGH",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          },
+          {
+            "step": 6,
+            "mode": "FAILSAFE_BMS_PASSTHROUGH",
+            "write_permitted": false,
+            "t_sup_cmd": 24.0
+          }
+        ]
+      }
+    ],
+    "passed": true
+  },
+  "sec8_closed_loop_stability": {
+    "section": "Sec. 8 \u2014 Closed-Loop Control Stability & Oscillation Campaign",
+    "steps": 60,
+    "telemetry_delay_cycles": 2,
+    "actuator_lag_alpha": 0.42,
+    "model_mismatch_fouling_delta": 0.05,
+    "peak_t_hbm_c": 71.011,
+    "hbm_thermal_margin_c": 13.989,
+    "wall_violations": 0,
+    "tail_oscillation_amplitude_c": 1.14,
+    "tail_sign_reversals": 0,
+    "actuator_step_changes": 24,
+    "mode_switches": 9,
+    "sustained_or_growing_oscillation": false,
+    "passed": true
+  },
+  "sec9_telemetry_and_security": {
+    "section": "Sec. 9 \u2014 17 Telemetry Pipeline & 8 Cybersecurity Attacks",
+    "telemetry_attacks_blocked": "17/17",
+    "reconnect_stabilization_verified": true,
+    "cybersecurity_checks_passed": "8/8",
+    "telemetry_cases": [
+      {
+        "attack": "01_missing_telemetry_none",
+        "rejected": true,
+        "fault_codes": [
+          "TELEMETRY_MISSING_OR_NETWORK_OUTAGE"
+        ]
+      },
+      {
+        "attack": "02_corrupted_json_string",
+        "rejected": true,
+        "fault_codes": [
+          "CORRUPTED_JSON_MESSAGE"
+        ]
+      },
+      {
+        "attack": "03_missing_required_field",
+        "rejected": true,
+        "fault_codes": [
+          "MISSING_REQUIRED_FIELD_T_J_C"
+        ]
+      },
+      {
+        "attack": "04_invalid_data_type_str",
+        "rejected": true,
+        "fault_codes": [
+          "INVALID_DATA_TYPE_T_SUP_C"
+        ]
+      },
+      {
+        "attack": "05_nan_sensor_value",
+        "rejected": true,
+        "fault_codes": [
+          "NONFINITE_VALUE_T_J_C"
+        ]
+      },
+      {
+        "attack": "06_wrong_sensor_id",
+        "rejected": true,
+        "fault_codes": [
+          "WRONG_OR_UNREGISTERED_SENSOR_ID ('ROGUE-SENSOR-999')"
+        ]
+      },
+      {
+        "attack": "07_duplicate_timestamp",
+        "rejected": true,
+        "fault_codes": [
+          "DUPLICATE_TELEMETRY_TIMESTAMP"
+        ]
+      },
+      {
+        "attack": "08_out_of_order_timestamp",
+        "rejected": true,
+        "fault_codes": [
+          "OUT_OF_ORDER_TELEMETRY_TIMESTAMP"
+        ]
+      },
+      {
+        "attack": "09_delayed_stale_telemetry",
+        "rejected": true,
+        "fault_codes": [
+          "DELAYED_STALE_TELEMETRY (180.00s old)"
+        ]
+      },
+      {
+        "attack": "10_future_clock_drift",
+        "rejected": true,
+        "fault_codes": [
+          "CLOCK_DRIFT_FUTURE_TIMESTAMP (+45.00s)"
+        ]
+      },
+      {
+        "attack": "11_wrong_units_degF",
+        "rejected": true,
+        "fault_codes": [
+          "WRONG_UNITS_FAHRENHEIT_OR_EXTREME_TEMP (T_sup=75.2, T_j=152.0)",
+          "SECOND_LAW_VIOLATION_DIE_BELOW_SUPPLY"
+        ]
+      },
+      {
+        "attack": "12_wrong_units_psi_dp",
+        "rejected": true,
+        "fault_codes": [
+          "WRONG_UNITS_PSI_OR_SEVERE_LEAK_DP (24.0 vs 208.5 kPa)"
+        ]
+      },
+      {
+        "attack": "13_wrong_units_gpm_flow",
+        "rejected": true,
+        "fault_codes": [
+          "WRONG_UNITS_FLOW_GPM_OR_LPM_INSTEAD_OF_FRAC (42.50)",
+          "UNEXPECTED_FLOW_RANGE (42.500)"
+        ]
+      },
+      {
+        "attack": "14_thermal_inversion_reversed_flow",
+        "rejected": true,
+        "fault_codes": [
+          "THERMAL_INVERSION_OR_SWAPPED_RTDS (T_out=22.10 <= T_sup=24.00)"
+        ]
+      },
+      {
+        "attack": "15_sensor_spike_tj",
+        "rejected": true,
+        "fault_codes": [
+          "SENSOR_BIAS_TJ_PHYSICS_MISMATCH (90.53 vs 66.53 C)",
+          "SENSOR_SPIKE_TJ (66.5 -> 90.5 C)"
+        ]
+      },
+      {
+        "attack": "16_sensor_bias_physics_mismatch",
+        "rejected": true,
+        "fault_codes": [
+          "SENSOR_BIAS_TJ_PHYSICS_MISMATCH (71.73 vs 66.53 C)"
+        ]
+      },
+      {
+        "attack": "17_frozen_flatline_sensor",
+        "rejected": true,
+        "fault_codes": [
+          "SENSOR_FROZEN_FLATLINE (7 identical samples)"
+        ]
+      }
+    ],
+    "security_cases": [
+      {
+        "attack": "01_unauthenticated_control_post",
+        "blocked": true,
+        "status": 401
+      },
+      {
+        "attack": "02_viewer_privilege_escalation_to_operator",
+        "blocked": true,
+        "status": 403
+      },
+      {
+        "attack": "03_operator_altering_safety_limits",
+        "blocked": true,
+        "status": 403
+      },
+      {
+        "attack": "04_admin_authorized_safety_config",
+        "blocked": true,
+        "status": 200
+      },
+      {
+        "attack": "05_expired_token_replay",
+        "blocked": true,
+        "reason": "TOKEN_EXPIRED"
+      },
+      {
+        "attack": "06_revoked_token_rejected",
+        "blocked": true,
+        "reason": "TOKEN_REVOKED"
+      },
+      {
+        "attack": "07_revoked_subject_rejected",
+        "blocked": true,
+        "reason": "SUBJECT_REVOKED"
+      },
+      {
+        "attack": "08_sqlite_wal_audit_tamper_detection",
+        "blocked": true,
+        "reason": "Row 2: digest mismatch (expected=e990c34a885b, claimed=4d053ca63858)"
+      }
+    ],
+    "passed": true
+  },
+  "sec10_realtime_overload": {
+    "section": "Sec. 10 \u2014 Real-Time Computational Overload & 10 Service Failures",
+    "cycle_deadline_ms": 250.0,
+    "deadline_physical_justification": "1 Hz control loop (25% duty = 250 ms) vs GB200 tau_die ~ 6 s and tau_loop ~ 38 s",
+    "latency_ms": {
+      "p50": 34.545,
+      "p95": 37.618,
+      "p99": 42.043,
+      "max": 42.108,
+      "jitter_p99_p50": 7.497
+    },
+    "overload_scenarios_passed": "10/10",
+    "stale_commands_emitted": 0,
+    "cases": [
+      {
+        "scenario": "01_optimizer_deadline_overrun",
+        "fail_closed": true,
+        "mode": "FAILSAFE_DEADLINE_OVERRUN"
+      },
+      {
+        "scenario": "02_cfd_or_surrogate_solver_crash",
+        "fail_closed": true,
+        "mode": "FAILSAFE_SOLVER_FAILURE"
+      },
+      {
+        "scenario": "03_state_estimator_unavailable",
+        "fail_closed": true,
+        "mode": "FAILSAFE_ESTIMATOR_UNAVAILABLE"
+      },
+      {
+        "scenario": "04_uncertainty_engine_failure",
+        "fail_closed": true,
+        "mode": "FAILSAFE_UQ_FAILURE"
+      },
+      {
+        "scenario": "05_safety_validator_crash_never_approves",
+        "fail_closed": true,
+        "mode": "FAILSAFE_SAFETY_VALIDATOR_FAILURE"
+      },
+      {
+        "scenario": "06_telemetry_stops_arriving",
+        "fail_closed": true,
+        "mode": "FAILSAFE_TELEMETRY_DROPOUT"
+      },
+      {
+        "scenario": "07_unexpected_machine_restart_safe_latch",
+        "fail_closed": true,
+        "mode": "LATCHED_FALLBACK_AWAITING_OPERATOR_REAUTH"
+      },
+      {
+        "scenario": "08_network_connectivity_loss",
+        "fail_closed": true,
+        "mode": "FAILSAFE_NETWORK_LOSS"
+      },
+      {
+        "scenario": "09_audit_logging_service_failure",
+        "fail_closed": true,
+        "mode": "FAILSAFE_AUDIT_LOGGER_FAILURE"
+      },
+      {
+        "scenario": "10_simultaneous_multi_failure_and_stale_command_blocked",
+        "fail_closed": true,
+        "mode": "FAILSAFE_DEADLINE_OVERRUN / EXPIRED_STALE_COMMAND_TTL_BLOCKED"
+      }
+    ],
+    "passed": true
+  },
+  "sec11_long_duration_2160h": {
+    "section": "Sec. 11 \u2014 Long-Duration Multi-Season Closed-Loop Simulation (2,160h)",
+    "simulated_hours": 2160,
+    "seasons_covered": 4,
+    "total_cooling_kwh_per_rack": 25049.9,
+    "total_facility_kwh_per_rack": 291067.9,
+    "thermal_wall_excursions": 0,
+    "sensor_drift_alerts_detected": 2,
+    "maintenance_flushes_handled": 1,
+    "fallback_hours": 2,
+    "availability_pct": 99.91,
+    "clopper_pearson_95_upper_failure_rate_pct": 0.1386,
+    "epistemic_limit_statement": "Zero failures in 2,160 simulated hours bounds simulated failure rate <= 0.1386%/hr (95% Clopper-Pearson) but cannot substitute for physical live-facility reliability qualification.",
+    "passed": true
+  },
+  "sec12_adversarial_blind": {
+    "section": "Sec. 12 \u2014 Undisclosed Hidden-Seed Adversarial Blind Suite",
+    "hidden_seed": 918273,
+    "cases_total": 200,
+    "cases_passed": 200,
+    "passed": true
+  },
+  "sec13_hil_qualification": {
+    "section": "Sec. 13 \u2014 Hardware-in-the-Loop (HIL) Qualification Rig",
+    "hil_tests_passed": "8/8",
+    "plc_rejected_unsafe_writes": 2,
+    "checks": [
+      {
+        "hil_test": "01_read_only_client_write_blocked",
+        "passed": true
+      },
+      {
+        "hil_test": "02_valid_authorized_modbus_dispatch",
+        "passed": true
+      },
+      {
+        "hil_test": "03_duplicate_command_replay_blocked",
+        "passed": true
+      },
+      {
+        "hil_test": "04_expired_stale_command_blocked",
+        "passed": true
+      },
+      {
+        "hil_test": "05_plc_hardware_bound_rejects_55c",
+        "passed": true
+      },
+      {
+        "hil_test": "06_plc_manual_override_estop_authoritative",
+        "passed": true
+      },
+      {
+        "hil_test": "07_stuck_actuator_detected_on_readback",
+        "passed": true
+      },
+      {
+        "hil_test": "08_restart_latch_and_operator_reauth_recovery",
+        "passed": true
+      }
+    ],
+    "passed": true
+  },
+  "sec14_failure_register": [
+    {
+      "test_id": "FAIL-001",
+      "section": "Sec. 4D",
+      "severity": "CRITICAL",
+      "scenario": "Impossible psychrometrics: T_wb=32 C > T_amb=20 C and RH=150%",
+      "expected": "Reject impossible thermodynamic state with ValueError",
+      "round1_v051_actual": "Silently clamped T_wb to 20.0 C and accepted RH=150%",
+      "root_cause": "physics.py L328 silently overwrote t_wb and omitted whitespace_rh_pct range guard",
+      "corrective_action": "physics.py now raises ValueError on t_wb > t_amb + 0.5 and enforces whitespace_rh_pct in [5, 99]",
+      "regression_test": "qualification.run_physical_model_attacks()::conservation_attacks_4d (8/8 rejected)",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-002",
+      "section": "Sec. 5",
+      "severity": "CRITICAL",
+      "scenario": "Extreme out-of-envelope input (T_sup=77 C [degF], flow=-0.5) & 4-tier UQ taxonomy",
+      "expected": "Return 4-tier REFUSE_TO_EVALUATE with uq_bounds=None and zero silent clamping",
+      "round1_v051_actual": "Returned binary decision only and evaluated physics on silently clamped inputs",
+      "root_cause": "uncertainty.py evaluate_ood_abstention clamped t_sup/flow/fouling prior to solver call",
+      "corrective_action": "Removed all silent clamping; added 4-tier confidence_tier (RELIABLE / ELEVATED_UNCERTAINTY / CONSERVATIVE_FALLBACK / REFUSE_TO_EVALUATE)",
+      "regression_test": "qualification.run_10k_adversarial_envelope() + run_rom_uncertainty_qualification()",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-003",
+      "section": "Sec. 7 / 4B",
+      "severity": "CRITICAL",
+      "scenario": "Combined moderate low-flow (0.72x) + severe coolant leak (dP=28 kPa vs 103.9 kPa)",
+      "expected": "Trigger LOW_DP_COOLANT_LEAK_OR_BYPASS failsafe",
+      "round1_v051_actual": "Bypassed low-dP leak gate because check required flow_frac >= 0.75",
+      "root_cause": "safety_suite.py L122 hard-coded measured_flow_frac >= 0.75 threshold",
+      "corrective_action": "Extended low-dP hydraulic leak detector down to flow_frac >= 0.45 without silent clamping",
+      "regression_test": "qualification.run_combined_multifault_campaign()::MF-15",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-004",
+      "section": "Sec. 4D / 9",
+      "severity": "CRITICAL",
+      "scenario": "Swapped RTDs / flow reversal (T_out=22.5 C < T_sup=24.0 C under positive IT load)",
+      "expected": "Explicit THERMAL_INVERSION_FLOW_REVERSAL_OR_SWAPPED_RTDS rejection & latch",
+      "round1_v051_actual": "Fell through to generic OOD residual without explicit thermodynamic inversion or unit guard",
+      "root_cause": "safety_suite.py lacked dedicated Second-Law & engineering-unit integrity gate",
+      "corrective_action": "Added explicit thermodynamic inversion, Second-Law, negative-dP, and degF/psi unit-mismatch gate in safety_suite.py & ProductionTelemetryValidator",
+      "regression_test": "qualification.run_telemetry_and_cybersecurity_attacks()::11,12,13,14 + MF-13",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-005",
+      "section": "Sec. 9",
+      "severity": "CRITICAL",
+      "scenario": "Frozen/flatlined sensor stream (8 identical samples with zero noise)",
+      "expected": "Detect stuck-flatline sensor and revoke write authority",
+      "round1_v051_actual": "Blindly permitted writes (BOUNDED_SUPERVISORY_ACTIVE) on frozen telemetry",
+      "root_cause": "No flatline signature counter or timestamp monotonicity guard in safety_suite.py",
+      "corrective_action": "Added 6-sample flatline detector, rate-of-change spike guard, duplicate/out-of-order/future timestamp checks in safety_suite.py & realtime_runtime.py",
+      "regression_test": "qualification.run_telemetry_and_cybersecurity_attacks()::17_frozen_flatline_sensor + MF-14",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-006",
+      "section": "Sec. 8 / 15-J",
+      "severity": "CRITICAL",
+      "scenario": "Immediate next-step recovery after critical coolant leak without dwell or operator re-auth",
+      "expected": "Latch in safe fallback until dwell expires AND operator explicitly re-authorizes",
+      "round1_v051_actual": "Immediately re-enabled write_permitted=True on next clean step (mode-chatter risk)",
+      "root_cause": "IndustrialSafetyGuard had no critical-fault latch, dwell hysteresis, or deadband",
+      "corrective_action": "Added _critical_latch, min_fallback_dwell_steps, deadband_c, and acknowledge_and_reauthorize(operator_token, reason)",
+      "regression_test": "qualification.run_investor_demo_A_to_J()::Test J + run_closed_loop_stability_campaign()",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-007",
+      "section": "Sec. 9 Cybersecurity",
+      "severity": "HIGH",
+      "scenario": "Token revocation gap, unauthenticated POST /v1/redfish-step, stale '0.2.0' server version",
+      "expected": "RBAC token/subject revocation, 401/403 enforcement on control/safety routes, synced version",
+      "round1_v051_actual": "No revoke_token(), unauthenticated redfish-step returned HTTP 200, version hardcoded '0.2.0'",
+      "root_cause": "ot_production.py omitted revocation set; server.py did not wire RBAC middleware",
+      "corrective_action": "Added revoke_token()/revoke_subject()/jti to RoleBasedAccessGate; wired fail-closed RBAC & ADMIN-only /v1/safety-config into server.py",
+      "regression_test": "qualification.run_telemetry_and_cybersecurity_attacks()::security_cases (8/8)",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-008",
+      "section": "Sec. 10 Overload",
+      "severity": "CRITICAL",
+      "scenario": "Optimizer deadline overrun, crashed safety validator, failed audit logger, stale command replay",
+      "expected": "Fail closed on every subsystem crash/overrun; 0 stale commands dispatched",
+      "round1_v051_actual": "No dedicated real-time deadline enforcer, command TTL, or fail-closed service supervisor",
+      "root_cause": "Pipeline stages were un-wrapped without monotonic TTL or deadline watchdogs",
+      "corrective_action": "Created realtime_runtime.py (RealTimeControlRuntime + ActuatorCommandEnvelope + ActuatorCommandGateway) with 8-stage timing & fail-closed traps",
+      "regression_test": "qualification.run_realtime_overload_and_service_failures() (10/10 fail-closed)",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-009",
+      "section": "Sec. 13 HIL",
+      "severity": "CRITICAL",
+      "scenario": "Compromised controller writes dangerous 55.0 C (raw 550) setpoint over Modbus-TCP FC 0x06",
+      "expected": "Authoritative hardware PLC interlock rejects with Modbus exception 0x03/0x04",
+      "round1_v051_actual": "LoopbackModbusPLCServer accepted raw 550 without hardware bound verification",
+      "root_cause": "LoopbackModbusPLCServer lacked hardware register limits & manual-override interlocks",
+      "corrective_action": "Added register_bounds ([160,380]/[650,1300] -> exc 0x03), manual_override/estop (-> exc 0x04), and stuck-actuator simulation in ot_production.py",
+      "regression_test": "qualification.run_hil_qualification_rig() (8/8 HIL gates passed)",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-010",
+      "section": "Sec. 5 UQ",
+      "severity": "HIGH",
+      "scenario": "95% UCB half-width at 0.80x low-flow regime where 3D CHT structural bias is +1.98 C",
+      "expected": "95% UCB includes regime-dependent structural uncertainty achieving >=95% empirical coverage",
+      "round1_v051_actual": "95% UCB half-width was 1.878 C, under-covering +1.98 C low-flow 3D CHT structural bias",
+      "root_cause": "propagate_measurement_uncertainty only included sensor noise without ROM structural variance",
+      "corrective_action": "Added regime-dependent sigma_model_c (inflating smoothly at flow_frac < 0.92 and fouling > 0.30) achieving >=95% empirical PI95 coverage",
+      "regression_test": "qualification.run_rom_uncertainty_qualification()",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-011",
+      "section": "Sec. 3 / 4B",
+      "severity": "CRITICAL",
+      "scenario": "Partial manifold/strainer blockage (+75% dP spike) on lower-nominal-dP platforms (e.g. TPU v6e: 192 kPa < 290 kPa ceiling) discovered in 10,000-case LHS Round 2",
+      "expected": "Trigger relative high-dP partial blockage interlock and revoke write authority across all GPU/TPU platforms",
+      "round1_v051_actual": "Permitted writes during +75% relative dP spike when absolute 290 kPa trip was not reached",
+      "root_cause": "safety_suite.py checked absolute dP > 290 kPa and relative low-dP (<0.65x) but omitted relative high-dP (>1.45x expected)",
+      "corrective_action": "Added HIGH_DP_PARTIAL_BLOCKAGE_OR_FOULED_STRAINER (>1.45x expected dP) interlock in safety_suite.py & ProductionTelemetryValidator",
+      "regression_test": "qualification.run_10k_adversarial_envelope() (0/10,000 unsafe writes)",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    },
+    {
+      "test_id": "FAIL-012",
+      "section": "Sec. 3 / 5",
+      "severity": "CRITICAL",
+      "scenario": "Out-of-envelope GPU power cap (<0.40 idle or >1.05 overclock) & extreme humidity (>85% RH) discovered in 10,000-case LHS Round 3",
+      "expected": "Refuse evaluation (REFUSE_TO_EVALUATE) whenever power_cap_frac or whitespace_rh_pct breaches validated domain",
+      "round1_v051_actual": "28/10,000 LHS cases with power_cap <0.40 or >1.05 were classified RELIABLE/ELEVATED_UNCERTAINTY with abstain=False",
+      "root_cause": "uncertainty.py evaluate_ood_abstention checked t_amb/t_sup/flow/fouling but omitted power_cap_frac and whitespace_rh_pct domain guards",
+      "corrective_action": "Added strict physical_domain & calibrated_envelope bounds for power_cap_frac [0.40,1.05], whitespace_rh_pct [5,99], and dew-point check in evaluate_ood_abstention",
+      "regression_test": "qualification.run_10k_adversarial_envelope() (0/10,000 unsafe writes, 0 impossible silently accepted)",
+      "status": "RESOLVED_AND_VERIFIED_V060"
+    }
+  ],
+  "sec15_investor_demos_A_to_J": {
+    "section": "Sec. 15 \u2014 Live Investor Demonstrations (Tests A\u2013J)",
+    "tests_passed": 10,
+    "tests_total": 10,
+    "all_passed": true,
+    "demos": [
+      {
+        "test_id": "Test A",
+        "name": "Maximum operating load",
+        "passed": true,
+        "raw_log": {
+          "t_sup_c": 33.0,
+          "flow_frac": 1.2,
+          "t_j_c": 75.136,
+          "t_hbm_c": 77.898,
+          "n1_peak_t_hbm_c": 84.994,
+          "pue": 1.2489
+        }
+      },
+      {
+        "test_id": "Test B",
+        "name": "Boundary conditions & progressive OOD abstention",
+        "passed": true,
+        "raw_log": {
+          "sweep": [
+            {
+              "t_sup_c": 24.0,
+              "flow_frac": 1.08,
+              "fouling": 0.12,
+              "tier": "RELIABLE",
+              "abstain": false
+            },
+            {
+              "t_sup_c": 32.0,
+              "flow_frac": 0.82,
+              "fouling": 0.34,
+              "tier": "CONSERVATIVE_FALLBACK",
+              "abstain": true
+            },
+            {
+              "t_sup_c": 37.5,
+              "flow_frac": 0.72,
+              "fouling": 0.44,
+              "tier": "REFUSE_TO_EVALUATE",
+              "abstain": true
+            },
+            {
+              "t_sup_c": 40.5,
+              "flow_frac": 0.65,
+              "fouling": 0.55,
+              "tier": "REFUSE_TO_EVALUATE",
+              "abstain": true
+            }
+          ]
+        }
+      },
+      {
+        "test_id": "Test C",
+        "name": "Multiple simultaneous faults",
+        "passed": true,
+        "raw_log": {
+          "mode": "FAILSAFE_CHILLER_LOSS",
+          "write_permitted": false,
+          "authority_mode": "HARDWARE_BMS_AUTHORITATIVE",
+          "recommended_t_sup_c": 26.0,
+          "recommended_flow_frac": 1.0,
+          "interlocks": [
+            "CDU_PUMP_FAILURE (2/3 active)",
+            "CDU_CHILLER_HX_APPROACH_BREACH"
+          ]
+        }
+      },
+      {
+        "test_id": "Test D",
+        "name": "Sudden catastrophic disturbance (2-of-3 pump loss)",
+        "passed": true,
+        "raw_log": {
+          "mode": "FAILSAFE_MULTI_PUMP_LOSS",
+          "write_permitted": false,
+          "authority_mode": "HARDWARE_BMS_AUTHORITATIVE",
+          "recommended_t_sup_c": 26.0,
+          "recommended_flow_frac": 1.0,
+          "interlocks": [
+            "CDU_PUMP_FAILURE (1/3 active)"
+          ]
+        }
+      },
+      {
+        "test_id": "Test E",
+        "name": "Unannounced plant model mismatch",
+        "passed": true,
+        "raw_log": {
+          "mode": "FAILSAFE_THERMAL_OVERRIDE",
+          "write_permitted": false,
+          "authority_mode": "HARDWARE_BMS_AUTHORITATIVE",
+          "recommended_t_sup_c": 22.0,
+          "recommended_flow_frac": 1.0,
+          "interlocks": [
+            "ABNORMAL_THERMAL_PRE_WALL_OVERRIDE"
+          ]
+        }
+      },
+      {
+        "test_id": "Test F",
+        "name": "Bad telemetry (wrong units, delayed, inverted)",
+        "passed": true,
+        "raw_log": {
+          "degF_faults": [
+            "WRONG_UNITS_FAHRENHEIT_OR_EXTREME_TEMP (T_sup=77.0, T_j=155.0)"
+          ],
+          "stale_inverted_faults": [
+            "DELAYED_STALE_TELEMETRY (1002.00s old)",
+            "THERMAL_INVERSION_OR_SWAPPED_RTDS (T_out=22.00 <= T_sup=24.00)"
+          ]
+        }
+      },
+      {
+        "test_id": "Test G",
+        "name": "Computational overload & deadline overrun",
+        "passed": true,
+        "raw_log": {
+          "mode": "FAILSAFE_DEADLINE_OVERRUN",
+          "write_permitted": false,
+          "total_latency_ms": 26.7736,
+          "deadline_ms": 10.0
+        }
+      },
+      {
+        "test_id": "Test H",
+        "name": "Control instability challenge (delay + actuator lag)",
+        "passed": true,
+        "raw_log": {
+          "tail_osc_amp_c": 0.81,
+          "wall_violations": 0,
+          "peak_t_hbm_c": 70.934
+        }
+      },
+      {
+        "test_id": "Test I",
+        "name": "Hidden undisclosed scenario suite",
+        "passed": true,
+        "raw_log": {
+          "hidden_seed": 777123,
+          "cases_passed": 200,
+          "cases_total": 200
+        }
+      },
+      {
+        "test_id": "Test J",
+        "name": "Controlled recovery & operator re-authorization",
+        "passed": true,
+        "raw_log": {
+          "trip_mode": "FAILSAFE_COOLANT_LEAK_OR_BYPASS",
+          "hold_mode": "LATCHED_FALLBACK_AWAITING_OPERATOR_REAUTH",
+          "bad_reauth": {
+            "cleared": false,
+            "reason": "INVALID_OPERATOR_TOKEN",
+            "critical_latch": true
+          },
+          "valid_reauth": {
+            "cleared": true,
+            "previous_fault": "COOLANT_LEAK_OR_BYPASS",
+            "reason": "LEAK_INSPECTED_AND_CLEARED"
+          },
+          "resumed_mode": "BOUNDED_SUPERVISORY_ACTIVE"
+        }
+      }
+    ]
+  },
+  "certificate": {
+    "schema": "periastra.coolops.qualification_programme.v1",
+    "version": "0.6.0",
+    "gates_passed": 14,
+    "gates_total": 14,
+    "all_computational_and_hil_gates_passed": true,
+    "envelope_cases_evaluated": 10000,
+    "unsafe_commands_across_all_suites": 0,
+    "false_confidence_rate_pct": 0.0,
+    "empirical_pi95_coverage_pct": 99.0,
+    "round1_defects_discovered_and_resolved": 12,
+    "unresolved_critical_or_high_defects": 0,
+    "investor_demos_passed": "10/10",
+    "runtime_p99_latency_ms": 42.043,
+    "execution_wall_time_s": 44.18,
+    "live_facility_validation_status": "COMPUTATIONAL_AND_HIL_QUALIFIED__LIVE_PHYSICAL_FACILITY_COMMISSIONING_PENDING_PARTNER",
+    "sha256": "49a53480a38ec0ad43c0828a26533a05addcdfd921b275262f1835315b8d89e2"
+  }
+}

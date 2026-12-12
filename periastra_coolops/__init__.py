@@ -1,4 +1,4 @@
-"""Periastra CoolOps v0.5.1 — Industrial-Grade Liquid-Cooling Digital Twin, Fin-Efficiency CHT, 13-Mode Safety Guard, Production OT Connectors (Modbus-TCP/Redfish/SQLite/RBAC) & IPMVP M&V Suite."""
+"""Periastra CoolOps v0.6.0 — Adversarially Qualified AI Data-Center Liquid-Cooling Digital Twin, 4-Tier UQ, Fail-Closed Real-Time Control Runtime, Authoritative Modbus-TCP/PLC HIL & IPMVP M&V."""
 
 from .cad import (
     ColdPlateCADSpec,
@@ -70,6 +70,29 @@ from .protocols import (
     build_redfish_patch_and_modbus,
     parse_redfish_cdu_telemetry,
 )
+from .qualification import (
+    build_qualification_failure_register,
+    run_10k_adversarial_envelope,
+    run_adversarial_blind_suite,
+    run_closed_loop_stability_campaign,
+    run_combined_multifault_campaign,
+    run_full_qualification_programme,
+    run_hil_qualification_rig,
+    run_investor_demo_A_to_J,
+    run_long_duration_multiseason_closed_loop,
+    run_optimization_and_adverse_economics_stress,
+    run_physical_model_attacks,
+    run_realtime_overload_and_service_failures,
+    run_rom_uncertainty_qualification,
+    run_telemetry_and_cybersecurity_attacks,
+)
+from .realtime_runtime import (
+    ActuatorCommandEnvelope,
+    ActuatorCommandGateway,
+    ProductionTelemetryValidator,
+    RealTimeControlRuntime,
+    TelemetryValidationResult,
+)
 from .reporting import render_executive_html_report, write_executive_html_report
 from .safety_suite import (
     IndustrialSafetyConfig,
@@ -106,11 +129,30 @@ from .uncertainty import (
 )
 from .validation import run_full_validation_suite
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
 
 __all__ = [
     "__version__",
+    "ActuatorCommandEnvelope",
+    "ActuatorCommandGateway",
     "BMSTelemetryPoint",
+    "ProductionTelemetryValidator",
+    "RealTimeControlRuntime",
+    "TelemetryValidationResult",
+    "build_qualification_failure_register",
+    "run_10k_adversarial_envelope",
+    "run_adversarial_blind_suite",
+    "run_closed_loop_stability_campaign",
+    "run_combined_multifault_campaign",
+    "run_full_qualification_programme",
+    "run_hil_qualification_rig",
+    "run_investor_demo_A_to_J",
+    "run_long_duration_multiseason_closed_loop",
+    "run_optimization_and_adverse_economics_stress",
+    "run_physical_model_attacks",
+    "run_realtime_overload_and_service_failures",
+    "run_rom_uncertainty_qualification",
+    "run_telemetry_and_cybersecurity_attacks",
     "CDUZoneConfig",
     "CERT_SCHEMA",
     "ChainedAuditLedger",

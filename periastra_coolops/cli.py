@@ -1,4 +1,4 @@
-"""Command-line interface for Periastra CoolOps v0.5.1 Enterprise AI Data-Center Co-Optimizer."""
+"""Command-line interface for Periastra CoolOps v0.6.0 Enterprise AI Data-Center Co-Optimizer."""
 
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ from .hardware import get_rack_platform, list_rack_platforms
 from .mpc import solve_receding_horizon_mpc
 from .optimizer import STRATEGIES, optimize_single_hour
 from .physics import simulate_n1_fault_transient
+from .qualification import run_full_qualification_programme, run_investor_demo_A_to_J
 from .reporting import write_executive_html_report
 from .safety_suite import run_11_mode_safety_fault_injection
 from .server import serve_http
@@ -71,7 +72,7 @@ def _git_commit_short() -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="periastra-coolops",
-        description="Periastra CoolOps v0.5.1: Industrial AI Data-Center Cooling, Production OT Safety & IPMVP M&V Suite.",
+        description="Periastra CoolOps v0.6.0: Adversarially Qualified AI Data-Center Cooling, Fail-Closed Runtime, HIL & IPMVP M&V Suite.",
     )
     parser.add_argument("--version", action="version", version=f"periastra-coolops {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -79,8 +80,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("list-hardware", help="List supported liquid-cooled GPU rack platforms")
     sub.add_parser("list-hubs", help="List global AI data-center climate & TOU tariff hubs")
 
-    p_val = sub.add_parser("validate", help="Run 17-pillar ASHRAE/CAD/NS-CFD/Experimental/MC/Safety/OT/IPMVP validation suite")
+    p_val = sub.add_parser("validate", help="Run 18-pillar ASHRAE/CAD/NS-CFD/Experimental/MC/Safety/OT/HIL validation suite")
     p_val.add_argument("--out", default=None)
+
+    p_qual = sub.add_parser("qualify", help="Run complete 18-Section Mandatory Adversarial Stress-Test & 10,000-Case Qualification Programme")
+    p_qual.add_argument("--cases", type=int, default=10000)
+    p_qual.add_argument("--seed", type=int, default=202606)
+    p_qual.add_argument("--out", default="qualification_report.json")
+
+    p_demo = sub.add_parser("investor-demo", help="Run live executable Investor Demonstrations (Tests A through J) with raw machine-readable logs")
+    p_demo.add_argument("--out", default="investor_demo_A_to_J.json")
 
     p_dd = sub.add_parser("diligence-audit", help="Run Investor Technical Diligence Audit (provenance, blind OOS, 11-mode safety, IPMVP realistic TCO)")
     p_dd.add_argument("--rack", default="gb200_nvl72")
@@ -445,6 +454,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.cmd == "serve":
             serve_http(host=args.host, port=args.port)
             return 0
+        if args.cmd == "qualify":
+            rep = run_full_qualification_programme(n_envelope_cases=args.cases, seed=args.seed)
+            _write_json(args.out, rep)
+            print(json.dumps(rep["summary"], indent=2))
+            return 0 if rep["summary"]["all_computational_and_hil_gates_passed"] else 2
+        if args.cmd == "investor-demo":
+            rep = run_investor_demo_A_to_J()
+            _write_json(args.out, rep)
+            print(json.dumps({"tests_passed": rep["tests_passed"], "tests_total": rep["tests_total"], "all_passed": rep["all_passed"]}, indent=2))
+            return 0 if rep["all_passed"] else 2
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

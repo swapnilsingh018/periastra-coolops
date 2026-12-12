@@ -326,18 +326,25 @@ def evaluate_rack_steady(
     t_amb = _require_finite_range("t_amb_c", t_amb_c, -25.0, 55.0)
     t_wb = _require_finite_range("t_wb_c", t_wb_c, -30.0, 42.0)
     if t_wb > t_amb + 0.5:
+        raise ValueError(
+            f"Thermodynamically impossible psychrometric state: wet-bulb t_wb_c={t_wb} C exceeds dry-bulb t_amb_c={t_amb} C"
+        )
+    if t_wb > t_amb:
         t_wb = t_amb
+    ws_t = _require_finite_range("whitespace_t_c", whitespace_t_c, 5.0, 45.0)
+    ws_rh = _require_finite_range("whitespace_rh_pct", whitespace_rh_pct, 5.0, 99.0)
+    r_cd = _require_finite_range("r_cond_delta", r_cond_delta, -0.01, 0.05)
     foul = _require_finite_range("fouling", fouling, 0.0, 1.0)
     price = _require_finite_range("elec_price_kwh", elec_price_kwh, 0.0, 5.0)
     tes_kw = _require_finite_range("tes_assist_kw", tes_assist_kw, -80.0, 80.0)
     cool = (coolant or platform.default_coolant).lower().strip()
-    t_dew_lim = minimum_condensation_safe_tsup(whitespace_t_c, whitespace_rh_pct, safety_margin_c=2.0)
+    t_dew_lim = minimum_condensation_safe_tsup(ws_t, ws_rh, safety_margin_c=2.0)
 
     (
         t_j, t_hbm, t_out, dT_cool, converged, thermal_runaway, first_law_err,
         p_rack_it, p_leak_hbm_w, q_liq, q_air, throttle, eff_flops_frac,
         dp_pa, p_cdu_pump_w, p_plant_pump_w, re_num, nu_num, s_gen_w_k,
-    ) = _solve_rack_core_cached(platform.rack_id, t_sup, f_frac, p_cap, foul, cool, r_cond_delta)
+    ) = _solve_rack_core_cached(platform.rack_id, t_sup, f_frac, p_cap, foul, cool, r_cd)
     eff_pflops = platform.peak_fp8_pflops * eff_flops_frac
 
     # Cooling plant: Dry-cooler free-cooling economizer + AHRI 550/590 VFD centrifugal chiller

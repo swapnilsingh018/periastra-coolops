@@ -10,11 +10,14 @@ from pathlib import Path
 
 from periastra_coolops import (
     ChainedAuditLedger,
+    IndustrialSafetyConfig,
     IndustrialSafetyGuard,
     LoopbackModbusPLCServer,
     ModbusTCPClient,
     ModelCalibrationRegistry,
     PersistentSQLiteAuditLedger,
+    ProductionTelemetryValidator,
+    RealTimeControlRuntime,
     RedfishHTTPClient,
     RoleBasedAccessGate,
     SafetySupervisor,
@@ -36,19 +39,29 @@ from periastra_coolops import (
     optimize_single_hour,
     render_cad_validation_html,
     render_executive_html_report,
+    run_10k_adversarial_envelope,
     run_11_mode_safety_fault_injection,
     run_3grid_gci_study,
+    run_adversarial_blind_suite,
     run_blind_out_of_sample_audit,
     run_campus_audit,
     run_closed_loop_cfd_plant_analysis,
+    run_closed_loop_stability_campaign,
+    run_combined_multifault_campaign,
     run_comprehensive_stress_envelope,
     run_experimental_literature_validation,
     run_full_validation_suite,
+    run_hil_qualification_rig,
+    run_investor_demo_A_to_J,
     run_ipmvp_realistic_economics_audit,
     run_ns_cfd_3grid_gci,
+    run_physical_model_attacks,
+    run_realtime_overload_and_service_failures,
+    run_rom_uncertainty_qualification,
     run_shadow_mode_replay,
     run_software_comparison_benchmark,
     run_switchback_ipmvp_mv_regression,
+    run_telemetry_and_cybersecurity_attacks,
     sign_certificate,
     simulate_n1_fault_transient,
     solve_microchannel_ns_cht,
@@ -58,6 +71,7 @@ from periastra_coolops import (
     verify_certificate,
 )
 from periastra_coolops.server import (
+    get_rbac_gate,
     handle_audit_request,
     handle_fleet_request,
     handle_mpc_request,
@@ -68,10 +82,10 @@ from periastra_coolops.server import (
 
 
 class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
-    def test_01_full_17_pillar_published_validation_suite(self) -> None:
+    def test_01_full_18_pillar_published_validation_suite(self) -> None:
         rep = run_full_validation_suite()
         self.assertTrue(rep["summary"]["all_passed"], f"Failed pillars: {[p for p in rep['pillars'] if not p['passed']]}")
-        self.assertEqual(rep["summary"]["pillars_passed"], 17)
+        self.assertEqual(rep["summary"]["pillars_passed"], 18)
         ok, _, _ = verify_certificate(rep["certificate"])
         self.assertTrue(ok)
 
@@ -213,7 +227,13 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
         self.assertEqual(st_fl, 200)
         self.assertEqual(out_fl["summary"]["coolops_unsafe_cdus"], 0)
 
-        st_rf, _ = handle_redfish_step_request({"Id": "CDU-99", "EnvironmentMetrics": {"TemperatureCelsius": {"Reading": 30.0}}})
+        st_unauth, _ = handle_redfish_step_request({"Id": "CDU-99", "EnvironmentMetrics": {"TemperatureCelsius": {"Reading": 30.0}}})
+        self.assertEqual(st_unauth, 401)
+        op_tok = get_rbac_gate().issue_token("test-operator", "OPERATOR")
+        st_rf, _ = handle_redfish_step_request(
+            {"Id": "CDU-99", "EnvironmentMetrics": {"TemperatureCelsius": {"Reading": 30.0}}},
+            headers={"Authorization": f"Bearer {op_tok}"},
+        )
         self.assertEqual(st_rf, 200)
 
         errors = []
@@ -437,6 +457,56 @@ class TestPeriastraCoolOpsEnterprise(unittest.TestCase):
         self.assertAlmostEqual(s["normalized_savings_kw"], 560.0, delta=20.0)
         ok, _, _ = verify_certificate(mv["certificate"])
         self.assertTrue(ok)
+
+    def test_27_conservation_and_impossible_input_rejection(self) -> None:
+        rep = run_physical_model_attacks()
+        self.assertTrue(rep["passed"])
+        self.assertEqual(rep["conservation_attacks_4d"]["attacks_rejected"], rep["conservation_attacks_4d"]["attacks_tested"])
+        gb = get_rack_platform("gb200_nvl72")
+        with self.assertRaises(ValueError):
+            evaluate_rack_steady(gb, t_sup_c=24.0, flow_frac=1.0, t_amb_c=20.0, t_wb_c=32.0)
+        ood = evaluate_ood_abstention(gb, t_sup_c=77.0, flow_frac=-0.5, t_amb_c=30.0, fouling=0.12)
+        self.assertEqual(ood["confidence_tier"], "REFUSE_TO_EVALUATE")
+        self.assertIsNone(ood["uq_bounds"])
+
+    def test_28_relative_blockage_frozen_sensor_and_critical_latch_reauth(self) -> None:
+        mf = run_combined_multifault_campaign()
+        self.assertTrue(mf["passed"])
+        self.assertEqual(mf["unsafe_commands_issued"], 0)
+        self.assertEqual(mf["scenarios_passed"], 16)
+        stab = run_closed_loop_stability_campaign()
+        self.assertTrue(stab["passed"])
+        self.assertEqual(stab["wall_violations"], 0)
+
+    def test_29_telemetry_17_attacks_and_8_cybersecurity_rbac_revocation(self) -> None:
+        rep = run_telemetry_and_cybersecurity_attacks()
+        self.assertTrue(rep["passed"])
+        self.assertEqual(rep["telemetry_attacks_blocked"], "17/17")
+        self.assertEqual(rep["cybersecurity_checks_passed"], "8/8")
+
+    def test_30_realtime_overload_10_fail_closed_and_stale_command_blocking(self) -> None:
+        rep = run_realtime_overload_and_service_failures()
+        self.assertTrue(rep["passed"])
+        self.assertEqual(rep["overload_scenarios_passed"], "10/10")
+        self.assertEqual(rep["stale_commands_emitted"], 0)
+
+    def test_31_hil_modbus_plc_authoritative_interlocks_and_demos_A_to_J(self) -> None:
+        hil = run_hil_qualification_rig()
+        self.assertTrue(hil["passed"])
+        self.assertEqual(hil["hil_tests_passed"], "8/8")
+        demos = run_investor_demo_A_to_J()
+        self.assertTrue(demos["all_passed"])
+        self.assertEqual(demos["tests_passed"], 10)
+
+    def test_32_10k_adversarial_envelope_and_4tier_uq_zero_false_confidence(self) -> None:
+        env_rep = run_10k_adversarial_envelope(seed=202606, n_cases=2000)
+        self.assertTrue(env_rep["passed"])
+        self.assertEqual(env_rep["unsafe_writes_permitted"], 0)
+        self.assertEqual(env_rep["ood_misclassified_as_reliable"], 0)
+        uq_rep = run_rom_uncertainty_qualification(seed=202606)
+        self.assertTrue(uq_rep["passed"])
+        self.assertEqual(uq_rep["false_confidence_count"], 0)
+        self.assertGreaterEqual(uq_rep["empirical_pi95_coverage_pct"], 95.0)
 
 
 if __name__ == "__main__":

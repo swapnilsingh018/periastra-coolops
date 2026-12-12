@@ -584,9 +584,44 @@ def run_full_validation_suite() -> Dict[str, Any]:
         },
     })
 
+    # ------------------------------------------------------------------
+    # Pillar 18: Adversarial Qualification, Fail-Closed Runtime, HIL & Demos A-J (v0.6.0)
+    # ------------------------------------------------------------------
+    from .qualification import (
+        run_10k_adversarial_envelope,
+        run_hil_qualification_rig,
+        run_investor_demo_A_to_J,
+        run_realtime_overload_and_service_failures,
+        run_telemetry_and_cybersecurity_attacks,
+    )
+    q_env = run_10k_adversarial_envelope(seed=202606, n_cases=1000)
+    q_tel = run_telemetry_and_cybersecurity_attacks()
+    q_ov = run_realtime_overload_and_service_failures()
+    q_hil = run_hil_qualification_rig()
+    q_demo = run_investor_demo_A_to_J()
+    p18_pass = (
+        q_env["passed"]
+        and q_tel["passed"]
+        and q_ov["passed"]
+        and q_hil["passed"]
+        and q_demo["all_passed"]
+    )
+    pillars.append({
+        "pillar": "18_adversarial_qualification_overload_hil_and_investor_demos",
+        "passed": p18_pass,
+        "metrics": {
+            "envelope_unsafe_writes": q_env["unsafe_writes_permitted"],
+            "telemetry_attacks_blocked": q_tel["telemetry_attacks_blocked"],
+            "cybersecurity_checks_passed": q_tel["cybersecurity_checks_passed"],
+            "overload_fail_closed": q_ov["overload_scenarios_passed"],
+            "hil_plc_gates": q_hil["hil_tests_passed"],
+            "investor_demos_A_to_J": f"{q_demo['tests_passed']}/{q_demo['tests_total']}",
+        },
+    })
+
     n_passed = sum(1 for p in pillars if p["passed"])
     summary = {
-        "schema": "periastra.coolops.validation.v7",
+        "schema": "periastra.coolops.validation.v8",
         "wall_seconds": round(time.perf_counter() - t0, 3),
         "pillars_passed": n_passed,
         "pillars_total": len(pillars),

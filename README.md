@@ -4,19 +4,19 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d49b54.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20float64)-57bfa1.svg)](#install)
-[![Validation: 17/17 Pillars](https://img.shields.io/badge/Validation-17%2F17%20Pillars%20%2B%20OT%20Stack-57bfa1.svg)](#17-pillar-experimental-ns-cfd-mc1000-safety-ot--ipmvp-validation-v051)
-[![Authority: Read-Only Advisory Default](https://img.shields.io/badge/Safety-13%2F13%20Fault%20Modes%20%7C%20READ__ONLY__ADVISORY-e4b359.svg)](docs/SAFETY_ARCHITECTURE.md)
-[![CAD: High-Detail STEP/STL/OpenFOAM](https://img.shields.io/badge/CAD-149%2B120%20Solids%20%7C%20STEP%20AP214%20%7C%20OpenFOAM-e4b359.svg)](#3d-cad-geometry--navier-stokes-cht-cfd-validation)
+[![Qualification: 14/14 Gates](https://img.shields.io/badge/Qualification-14%2F14%20Gates%20%7C%2010k%20Cases-57bfa1.svg)](docs/QUALIFICATION_REPORT_V060.md)
+[![Validation: 18/18 Pillars](https://img.shields.io/badge/Validation-18%2F18%20Pillars%20%7C%2032%20Tests-57bfa1.svg)](#18-pillar-experimental-ns-cfd-mc1000-safety-ot--hil-qualification-v060)
+[![Authority: Read-Only Advisory Default](https://img.shields.io/badge/Safety-0%20Unsafe%20Cmds%20%7C%20READ__ONLY__ADVISORY-e4b359.svg)](docs/SAFETY_ARCHITECTURE.md)
 [![Live Control Room](https://img.shields.io/badge/Live%20Control%20Room-swapnilsingh.co.in%2Fcoolops.html-f4be57.svg)](https://www.swapnilsingh.co.in/coolops.html)
 
-**Periastra CoolOps `v0.5.1`** is a zero-dependency (`float64` Python stdlib) industrial digital twin, OT supervisory stack, and IPMVP M&V engine for 120–180 kW direct-liquid-cooled (DLC) AI data centers. It combines fin-efficiency-damped microchannel CHT (`0.642 °C` MAE, `R² = 0.9625` vs. 3D CHT-FVM), watertight `149 + 120` solid STEP AP214 CAD, MAC-grid Navier–Stokes CFD (`||∇·u|| = 3.64e-14`), `13 / 13` safety fault-injection modes (including low-ΔP coolant leak/bypass lockout and `READ_ONLY_ADVISORY` default), and production OT connectors (`ModbusTCPClient`, `RedfishHTTPClient`, SQLite WAL hash-chained audit ledger, HMAC-SHA256 RBAC, atomic model rollback, and OLS switchback IPMVP M&V regression).
+**Periastra CoolOps `v0.6.0`** is a zero-dependency (`float64` Python stdlib) adversarially qualified industrial digital twin, fail-closed real-time OT control runtime, and IPMVP M&V engine for 120–180 kW direct-liquid-cooled (DLC) AI data centers. It combines fin-efficiency-damped microchannel CHT (`0.642 °C` MAE, `R² = 0.9625` vs. 3D CHT-FVM), watertight `149 + 120` solid STEP AP214 CAD, MAC-grid Navier–Stokes CFD (`||∇·u|| = 3.64e-14`), a 4-tier UQ/OOD gate (`99.0%` PI95 coverage, `0.0%` false-confidence rate), a fail-closed 8-stage `RealTimeControlRuntime` (`42.0 ms` P99 vs. `250 ms` deadline, `10/10` overload/crash scenarios fail-closed), authoritative Modbus-TCP/PLC HIL interlocks, SQLite WAL hash-chained audit logging, and revocable HMAC-SHA256 RBAC.
 
-**Engineering Verification & Phase 1–2 Diligence Pack (`v0.5.0`):**
-- [Live Benchmark Reproduction, `4.33 °C` Root-Cause, 13-Condition Audit & Financial Reconciliation (Deliverables A, B, C, E)](docs/INDEPENDENT_REPRODUCTION_AND_WORST_CASE_REPORT.md)
-- [27-Module Technical Architecture, Maturity Matrix & IP Declaration (Deliverable D)](docs/TECHNICAL_ARCHITECTURE_AND_MATURITY.md)
-- [Facility Partnership Status & 24-Month Execution Plan (Deliverables F & G)](docs/EXECUTION_PLAN_AND_PARTNER_STATUS.md)
-- [Mathematical Model Specification & Operating Envelope](docs/MODEL_SPECIFICATION.md) · [Safety Architecture](docs/SAFETY_ARCHITECTURE.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [Pilot Protocol](docs/COMMERCIAL_PILOT_PROTOCOL.md)
-- [Raw Machine-Generated Audit JSONs (`docs/audit_raw_v050/`)](docs/audit_raw_v050/) · [Live Studio](https://www.swapnilsingh.co.in/coolops.html)
+**Adversarial Qualification & Engineering Verification Pack (`v0.6.0`):**
+- [Mandatory 18-Section Adversarial Qualification Report & 12-Defect Failure Register (`v0.6.0`)](docs/QUALIFICATION_REPORT_V060.md) — `14/14` computational & HIL gates, `10,000` adversarial cases (`0` unsafe writes), `10/10` executable investor demos (`Tests A–J`), `12/12` Round 1–3 defects fixed & verified.
+- [Raw Signed Qualification & Investor Demo JSONs (`docs/audit_raw_v060/`)](docs/audit_raw_v060/) · Reproduce via `periastra-coolops qualify` and `periastra-coolops investor-demo`.
+- [Live Benchmark Reproduction, `4.33 °C` Root-Cause & Financial Reconciliation](docs/INDEPENDENT_REPRODUCTION_AND_WORST_CASE_REPORT.md)
+- [Technical Architecture, Maturity Matrix & IP Declaration](docs/TECHNICAL_ARCHITECTURE_AND_MATURITY.md) · [Facility Partner Status & 24-Month Execution Plan](docs/EXECUTION_PLAN_AND_PARTNER_STATUS.md)
+- [Mathematical Model Specification](docs/MODEL_SPECIFICATION.md) · [Safety Architecture](docs/SAFETY_ARCHITECTURE.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [Pilot Protocol](docs/COMMERCIAL_PILOT_PROTOCOL.md) · [Live Studio](https://www.swapnilsingh.co.in/coolops.html)
 
 ---
 

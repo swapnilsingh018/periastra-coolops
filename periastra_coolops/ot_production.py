@@ -254,10 +254,36 @@ class ModbusTCPClient:
 
 
 class LoopbackModbusPLCServer:
-    """In-process Modbus-TCP PLC simulator supporting both real TCP sockets and deterministic frame dispatch."""
+    """In-process authoritative Modbus-TCP PLC simulator with hardware interlocks & HIL fault injection.
 
-    def __init__(self, initial_registers: Optional[Dict[int, int]] = None, *, bind_socket: bool = True) -> None:
+    Enforces independent hardware register bounds (returning Modbus exception 0x03 on out-of-range
+    writes), hardware manual-override / E-stop latch (exception 0x04), stuck-actuator simulation,
+    and full write audit logging so HIL tests verify hardware protection remains strictly authoritative.
+    """
+
+    DEFAULT_REGISTER_BOUNDS: Dict[int, Tuple[int, int]] = {
+        40001: (160, 380),   # Supply temperature x10 (16.0 .. 38.0 C)
+        40002: (650, 1300),  # Flow fraction x1000 (0.65 .. 1.30x)
+    }
+
+    def __init__(
+        self,
+        initial_registers: Optional[Dict[int, int]] = None,
+        *,
+        bind_socket: bool = True,
+        register_bounds: Optional[Dict[int, Tuple[int, int]]] = None,
+        enforce_hardware_interlocks: bool = True,
+    ) -> None:
         self.registers: Dict[int, int] = dict(initial_registers or {})
+        self.register_bounds: Dict[int, Tuple[int, int]] = dict(
+            self.DEFAULT_REGISTER_BOUNDS if register_bounds is None else register_bounds
+        )
+        self.enforce_hardware_interlocks: bool = bool(enforce_hardware_interlocks)
+        self.manual_override_active: bool = False
+        self.estop_active: bool = False
+        self.stuck_registers: set[int] = set()
+        self.write_log: List[Dict[str, Any]] = []
+        self.rejected_writes: List[Dict[str, Any]] = []
         self.port: int = 0
         self._sock: Optional[socket.socket] = None
         self._stop = threading.Event()
@@ -272,7 +298,7 @@ class LoopbackModbusPLCServer:
             self._thread = threading.Thread(target=self._serve, daemon=True)
 
     def handle_frame(self, frame: bytes) -> bytes:
-        """Process a raw binary Modbus-TCP MBAP+PDU frame and return the binary response frame."""
+        """Process a raw binary Modbus-TCP MBAP+PDU frame with authoritative hardware PLC interlocks."""
         tx, _proto, _length, uid = struct.unpack(">HHHB", frame[:7])
         pdu = frame[7:]
         fc = pdu[0]
@@ -282,8 +308,25 @@ class LoopbackModbusPLCServer:
             resp_pdu = struct.pack(f">BB{cnt}H", 0x03, 2 * cnt, *vals)
         elif fc == 0x06:
             addr, val = struct.unpack(">HH", pdu[1:5])
-            self.registers[addr] = val
-            resp_pdu = struct.pack(">BHH", 0x06, addr, val)
+            if self.enforce_hardware_interlocks:
+                if self.estop_active or self.manual_override_active:
+                    self.rejected_writes.append({"addr": addr, "val": val, "reason": "HARDWARE_MANUAL_OVERRIDE_OR_ESTOP"})
+                    resp_pdu = struct.pack(">BB", fc | 0x80, 0x04)
+                    return struct.pack(">HHHB", tx, 0, len(resp_pdu) + 1, uid) + resp_pdu
+                if addr in self.register_bounds:
+                    lo, hi = self.register_bounds[addr]
+                    if val < lo or val > hi:
+                        self.rejected_writes.append({"addr": addr, "val": val, "reason": f"HARDWARE_BOUND_VIOLATION_[{lo},{hi}]"})
+                        resp_pdu = struct.pack(">BB", fc | 0x80, 0x03)
+                        return struct.pack(">HHHB", tx, 0, len(resp_pdu) + 1, uid) + resp_pdu
+            if addr in self.stuck_registers:
+                # Stuck physical actuator: register does not move despite Modbus command
+                self.write_log.append({"addr": addr, "cmd_val": val, "actual_val": self.registers.get(addr, 0), "stuck": True})
+                resp_pdu = struct.pack(">BHH", 0x06, addr, self.registers.get(addr, 0))
+            else:
+                self.registers[addr] = val
+                self.write_log.append({"addr": addr, "cmd_val": val, "actual_val": val, "stuck": False})
+                resp_pdu = struct.pack(">BHH", 0x06, addr, val)
         else:
             resp_pdu = struct.pack(">BB", fc | 0x80, 0x01)
         return struct.pack(">HHHB", tx, 0, len(resp_pdu) + 1, uid) + resp_pdu
@@ -394,19 +437,26 @@ ROLE_LEVELS = {"VIEWER": 1, "OPERATOR": 2, "ADMIN": 3}
 
 
 class RoleBasedAccessGate:
-    """Scoped HMAC-SHA256 bearer token issuer & constant-time verifier."""
+    """Scoped HMAC-SHA256 bearer token issuer, revoker & constant-time verifier."""
 
     def __init__(self, secret_key: str) -> None:
         if len(secret_key) < 16:
             raise ValueError("RBAC secret_key must be >= 16 characters")
         self._key = secret_key.encode("utf-8")
+        self._lock = threading.Lock()
+        self._revoked_tokens: set[str] = set()
+        self._revoked_subjects: set[str] = set()
+        self._seq = 0
 
     def issue_token(self, subject: str, role: str, ttl_seconds: int = 3600) -> str:
         role_u = role.upper()
         if role_u not in ROLE_LEVELS:
             raise ValueError(f"Invalid role '{role}'. Valid: {', '.join(ROLE_LEVELS)}")
+        with self._lock:
+            self._seq += 1
+            jti = f"tok-{self._seq}-{int(time.time() * 1000)}"
         payload = json.dumps(
-            {"sub": subject, "role": role_u, "exp": int(time.time()) + int(ttl_seconds)},
+            {"sub": subject, "role": role_u, "jti": jti, "exp": int(time.time()) + int(ttl_seconds)},
             sort_keys=True,
             separators=(",", ":"),
         ).encode("utf-8")
@@ -414,12 +464,23 @@ class RoleBasedAccessGate:
         sig = hmac.new(self._key, p_b64.encode("ascii"), hashlib.sha256).hexdigest()
         return f"{p_b64}.{sig}"
 
+    def revoke_token(self, token: str) -> None:
+        with self._lock:
+            self._revoked_tokens.add(token)
+
+    def revoke_subject(self, subject: str) -> None:
+        with self._lock:
+            self._revoked_subjects.add(subject)
+
     def authorize(self, token: str, required_role: str = "VIEWER") -> Tuple[bool, str, Dict[str, Any]]:
         req_u = required_role.upper()
         if req_u not in ROLE_LEVELS:
             return False, "INVALID_REQUIRED_ROLE", {}
         if not token or "." not in token:
             return False, "MISSING_OR_MALFORMED_TOKEN", {}
+        with self._lock:
+            if token in self._revoked_tokens:
+                return False, "TOKEN_REVOKED", {}
         p_b64, sig_claimed = token.rsplit(".", 1)
         sig_expected = hmac.new(self._key, p_b64.encode("ascii"), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(sig_expected, sig_claimed):
@@ -429,6 +490,9 @@ class RoleBasedAccessGate:
             claims = json.loads(base64.urlsafe_b64decode(p_b64 + pad).decode("utf-8"))
         except Exception:
             return False, "CORRUPT_CLAIMS", {}
+        with self._lock:
+            if str(claims.get("sub", "")) in self._revoked_subjects:
+                return False, "SUBJECT_REVOKED", claims
         if int(claims.get("exp", 0)) < int(time.time()):
             return False, "TOKEN_EXPIRED", claims
         user_role = str(claims.get("role", "")).upper()

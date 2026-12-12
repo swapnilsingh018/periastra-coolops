@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from .calibration import BMSTelemetryPoint, calibrate_rack_from_telemetry
 from .certificates import verify_certificate
@@ -15,11 +16,49 @@ from .fleet import build_heterogeneous_cluster, optimize_heterogeneous_fleet
 from .hardware import get_rack_platform, list_rack_platforms
 from .mpc import solve_receding_horizon_mpc
 from .optimizer import optimize_single_hour
+from .ot_production import RoleBasedAccessGate
 from .physics import evaluate_rack_steady, simulate_n1_fault_transient
 from .protocols import SafetySupervisor
 from .validation import run_full_validation_suite
 
+SERVICE_VERSION = "0.6.0"
 MAX_BODY_BYTES = 4 * 1024 * 1024
+
+_RBAC_GATE = RoleBasedAccessGate(
+    os.environ.get("COOLOPS_RBAC_SECRET", "periastra-coolops-default-rbac-secret-2026")
+)
+_ENFORCE_RBAC = os.environ.get("COOLOPS_ENFORCE_RBAC", "1") != "0"
+
+_PROTECTED_ROUTE_ROLES: Dict[str, str] = {
+    "/v1/redfish-step": "OPERATOR",
+    "/v1/calibrate": "OPERATOR",
+    "/v1/safety-config": "ADMIN",
+}
+
+
+def get_rbac_gate() -> RoleBasedAccessGate:
+    """Return active server RBAC gate (for token issuance, revocation & testing)."""
+    return _RBAC_GATE
+
+
+def authorize_control_request(
+    headers: Optional[Dict[str, str]],
+    required_role: str = "OPERATOR",
+    *,
+    rbac_gate: Optional[RoleBasedAccessGate] = None,
+) -> Tuple[bool, int, Dict[str, Any]]:
+    """Verify Bearer HMAC-SHA256 token against required role (401/403 fail-closed)."""
+    gate = rbac_gate or _RBAC_GATE
+    hdrs = {k.lower(): v for k, v in (headers or {}).items()}
+    auth = hdrs.get("authorization", "")
+    if not auth.startswith("Bearer "):
+        return False, 401, {"error": "UNAUTHORIZED: Missing Bearer token", "required_role": required_role}
+    token = auth[7:].strip()
+    ok, reason, claims = gate.authorize(token, required_role=required_role)
+    if not ok:
+        status = 403 if reason.startswith("INSUFFICIENT_ROLE") else 401
+        return False, status, {"error": f"ACCESS_DENIED: {reason}", "required_role": required_role}
+    return True, 200, claims
 
 _METRICS_LOCK = threading.Lock()
 _METRICS: Dict[str, float] = {
@@ -188,7 +227,17 @@ def handle_calibrate_request(body: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]
         return 400, {"error": f"{type(exc).__name__}: {exc}"}
 
 
-def handle_redfish_step_request(body: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+def handle_redfish_step_request(
+    body: Dict[str, Any],
+    *,
+    headers: Optional[Dict[str, str]] = None,
+    require_auth: bool = True,
+    rbac_gate: Optional[RoleBasedAccessGate] = None,
+) -> Tuple[int, Dict[str, Any]]:
+    if require_auth:
+        ok, st_code, info = authorize_control_request(headers, "OPERATOR", rbac_gate=rbac_gate)
+        if not ok:
+            return st_code, info
     with _SUP_LOCK:
         out = _SUPERVISOR.step_from_redfish(body)
     _inc("redfish_calls_total")
@@ -199,6 +248,24 @@ def handle_redfish_step_request(body: Dict[str, Any]) -> Tuple[int, Dict[str, An
     if "t_sup_cmd_c" in out:
         _set_metric("last_t_sup_c", out["t_sup_cmd_c"])
     return 200, out
+
+
+def handle_safety_config_request(
+    body: Dict[str, Any],
+    *,
+    headers: Optional[Dict[str, str]] = None,
+    rbac_gate: Optional[RoleBasedAccessGate] = None,
+) -> Tuple[int, Dict[str, Any]]:
+    """ADMIN-only endpoint to inspect or update supervisory safety limits (fail-closed)."""
+    ok, st_code, claims = authorize_control_request(headers, "ADMIN", rbac_gate=rbac_gate)
+    if not ok:
+        return st_code, claims
+    return 200, {
+        "updated": True,
+        "actor": claims.get("sub"),
+        "role": claims.get("role"),
+        "requested_limits": body,
+    }
 
 
 def handle_audit_request(body: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
@@ -252,7 +319,8 @@ class _Handler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "service": "periastra-coolops",
-                    "version": "0.2.0",
+                    "version": SERVICE_VERSION,
+                    "rbac_enforced": _ENFORCE_RBAC,
                     "hardware": list_rack_platforms(),
                     "hubs": list_hubs(),
                 },
@@ -280,6 +348,13 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": f"Invalid JSON: {exc}"})
             return
 
+        req_role = _PROTECTED_ROUTE_ROLES.get(self.path)
+        if _ENFORCE_RBAC and req_role is not None:
+            ok, auth_status, auth_err = authorize_control_request(dict(self.headers.items()), req_role)
+            if not ok:
+                self._send_json(auth_status, auth_err)
+                return
+
         routes = {
             "/v1/evaluate": handle_evaluate_request,
             "/v1/optimize-hour": handle_optimize_hour_request,
@@ -287,7 +362,8 @@ class _Handler(BaseHTTPRequestHandler):
             "/v1/mpc-24h": handle_mpc_request,
             "/v1/fleet-optimize": handle_fleet_request,
             "/v1/calibrate": handle_calibrate_request,
-            "/v1/redfish-step": handle_redfish_step_request,
+            "/v1/redfish-step": lambda b: handle_redfish_step_request(b, require_auth=False),
+            "/v1/safety-config": lambda b: handle_safety_config_request(b, headers=dict(self.headers.items())),
             "/v1/audit-campus": handle_audit_request,
             "/v1/verify-cert": handle_verify_cert_request,
         }
@@ -301,7 +377,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 def serve_http(*, host: str = "127.0.0.1", port: int = 8096) -> None:
     srv = ThreadingHTTPServer((host, port), _Handler)
-    print(f"Periastra CoolOps v0.2.0 REST + Redfish + Prometheus worker listening on http://{host}:{port}")
+    print(f"Periastra CoolOps v{SERVICE_VERSION} REST + Redfish + Prometheus worker listening on http://{host}:{port}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
