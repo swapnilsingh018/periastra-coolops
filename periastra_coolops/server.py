@@ -21,7 +21,7 @@ from .physics import evaluate_rack_steady, simulate_n1_fault_transient
 from .protocols import SafetySupervisor
 from .validation import run_full_validation_suite
 
-SERVICE_VERSION = "0.6.0"
+SERVICE_VERSION = "0.6.1"
 MAX_BODY_BYTES = 4 * 1024 * 1024
 
 _RBAC_GATE = RoleBasedAccessGate(

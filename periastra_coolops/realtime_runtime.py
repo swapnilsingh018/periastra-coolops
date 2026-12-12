@@ -390,6 +390,7 @@ class RealTimeControlRuntime:
 
         self._command_seq: int = 0
         self._restarted_safe_latch: bool = False
+        self._n1_cache: Dict[Tuple[int, int, int], Tuple[bool, float, float]] = {}
         self.latency_history_ms: List[float] = []
 
     def simulate_unexpected_restart(self) -> None:
@@ -617,6 +618,7 @@ class RealTimeControlRuntime:
                     fouling=float(pkt.get("fouling_est", 0.12)),
                     require_n1_survival=True,
                     sign_receipt=False,
+                    n1_margin_cache=self._n1_cache,
                     coolant=self.coolant,
                 )
                 prop_t, prop_f = dec.state.t_sup_c, dec.state.flow_frac

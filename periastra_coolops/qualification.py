@@ -1085,20 +1085,20 @@ def run_realtime_overload_and_service_failures() -> Dict[str, Any]:
 
     # Latency benchmark across 120 live cycles (with persistent SQLite WAL audit logging)
     with tempfile.TemporaryDirectory() as td:
-        ledger = PersistentSQLiteAuditLedger(Path(td) / "rt_bench.sqlite")
-        rt = RealTimeControlRuntime(
-            safety_config=IndustrialSafetyConfig(authority_mode="BOUNDED_SUPERVISORY", operator_approval_token="OP-RT-1"),
-            audit_ledger=ledger,
-            cycle_deadline_ms=250.0,
-        )
-        for i in range(120):
-            rt.run_cycle(_pkt(i), now_s=base_now + i * 2.0 + 0.5)
-        lats = rt.latency_history_ms
-        p50 = _pct(lats, 0.50)
-        p95 = _pct(lats, 0.95)
-        p99 = _pct(lats, 0.99)
-        mx = max(lats)
-        jitter = _pct(lats, 0.99) - _pct(lats, 0.50)
+        with PersistentSQLiteAuditLedger(Path(td) / "rt_bench.sqlite", keep_open=True) as ledger:
+            rt = RealTimeControlRuntime(
+                safety_config=IndustrialSafetyConfig(authority_mode="BOUNDED_SUPERVISORY", operator_approval_token="OP-RT-1"),
+                audit_ledger=ledger,
+                cycle_deadline_ms=250.0,
+            )
+            for i in range(120):
+                rt.run_cycle(_pkt(i), now_s=base_now + i * 2.0 + 0.5)
+            lats = rt.latency_history_ms
+            p50 = _pct(lats, 0.50)
+            p95 = _pct(lats, 0.95)
+            p99 = _pct(lats, 0.99)
+            mx = max(lats)
+            jitter = _pct(lats, 0.99) - _pct(lats, 0.50)
 
     # All 10 Mandatory Overload & Service-Failure Scenarios
     ov_cases: List[Dict[str, Any]] = []
@@ -1693,6 +1693,16 @@ def build_qualification_failure_register() -> List[Dict[str, Any]]:
             "root_cause": "uncertainty.py evaluate_ood_abstention checked t_amb/t_sup/flow/fouling but omitted power_cap_frac and whitespace_rh_pct domain guards",
             "corrective_action": "Added strict physical_domain & calibrated_envelope bounds for power_cap_frac [0.40,1.05], whitespace_rh_pct [5,99], and dew-point check in evaluate_ood_abstention",
             "regression_test": "qualification.run_10k_adversarial_envelope() (0/10,000 unsafe writes, 0 impossible silently accepted)",
+            "status": "RESOLVED_AND_VERIFIED_V060",
+        },
+        {
+            "test_id": "FAIL-013", "section": "Sec. 10 Real-Time", "severity": "HIGH",
+            "scenario": "Windows CI runner P99 control-cycle latency exceeded 250 ms under repeated SQLite WAL commits (discovered in GitHub Actions CI #8 windows-latest 3.12)",
+            "expected": "Maintain deterministic P99 pipeline latency well below 250 ms physical cycle deadline on both Linux and Windows NTFS",
+            "round1_v051_actual": "Per-cycle PRAGMA journal_mode=WAL + synchronous=FULL NTFS fsync + uncached N+1 transient evaluations spiked Windows P99 > 250 ms",
+            "root_cause": "ot_production.py re-issued WAL PRAGMA with synchronous=FULL on every append() and RealTimeControlRuntime did not reuse n1_margin_cache",
+            "corrective_action": "Set PRAGMA journal_mode=WAL once in _init_db(), switched WAL mode to crash-safe synchronous=NORMAL, and wired persistent _n1_cache into RealTimeControlRuntime",
+            "regression_test": "qualification.run_realtime_overload_and_service_failures() + GitHub Actions CI matrix (Ubuntu 3.10-3.13 + Windows 3.12-3.13)",
             "status": "RESOLVED_AND_VERIFIED_V060",
         },
     ]

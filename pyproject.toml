@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "periastra-coolops"
-version = "0.6.0"
+version = "0.6.1"
 description = "Adversarially Qualified AI Data-Center Liquid-Cooling Digital Twin, 4-Tier UQ, Fail-Closed Real-Time Runtime, Authoritative Modbus/PLC HIL & IPMVP M&V."
 readme = "README.md"
 license = { text = "Apache-2.0" }

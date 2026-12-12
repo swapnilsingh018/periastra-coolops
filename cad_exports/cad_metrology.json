@@ -84,45 +84,45 @@
   },
   "exports": {
     "coldplate_stl": {
-      "path": "periastra-coolops\\cad_exports\\gb200_skived_coldplate.stl",
+      "path": "cad_exports\\gb200_skived_coldplate.stl",
       "triangles": 2652,
       "bytes": 132684
     },
     "coldplate_obj": {
-      "obj_path": "periastra-coolops\\cad_exports\\gb200_skived_coldplate.obj",
-      "mtl_path": "periastra-coolops\\cad_exports\\gb200_skived_coldplate.mtl",
+      "obj_path": "cad_exports\\gb200_skived_coldplate.obj",
+      "mtl_path": "cad_exports\\gb200_skived_coldplate.mtl",
       "triangles": 2652,
       "bytes": 255408
     },
     "coldplate_step": {
-      "path": "periastra-coolops\\cad_exports\\gb200_skived_coldplate.step",
+      "path": "cad_exports\\gb200_skived_coldplate.step",
       "solids": 149,
       "entities": 27043,
       "bytes": 1145388
     },
     "coldplate_scad": {
-      "path": "periastra-coolops\\cad_exports\\gb200_skived_coldplate.scad",
+      "path": "cad_exports\\gb200_skived_coldplate.scad",
       "bytes": 1716
     },
     "rack_cdu_stl": {
-      "path": "periastra-coolops\\cad_exports\\gb200_orv3_rack_cdu_tes.stl",
+      "path": "cad_exports\\gb200_orv3_rack_cdu_tes.stl",
       "triangles": 4268,
       "bytes": 213484
     },
     "rack_cdu_obj": {
-      "obj_path": "periastra-coolops\\cad_exports\\gb200_orv3_rack_cdu_tes.obj",
-      "mtl_path": "periastra-coolops\\cad_exports\\gb200_orv3_rack_cdu_tes.mtl",
+      "obj_path": "cad_exports\\gb200_orv3_rack_cdu_tes.obj",
+      "mtl_path": "cad_exports\\gb200_orv3_rack_cdu_tes.mtl",
       "triangles": 4268,
       "bytes": 462577
     },
     "rack_cdu_step": {
-      "path": "periastra-coolops\\cad_exports\\gb200_orv3_rack_cdu_tes.step",
+      "path": "cad_exports\\gb200_orv3_rack_cdu_tes.step",
       "solids": 120,
       "entities": 41627,
       "bytes": 1791388
     },
     "openfoam_case": {
-      "case_dir": "periastra-coolops\\cad_exports\\openfoam_coldplate_cht",
+      "case_dir": "cad_exports\\openfoam_coldplate_cht",
       "files_written": 11
     }
   }
