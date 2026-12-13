@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        exclude:
+          - os: windows-latest
+            python-version: "3.10"
+          - os: windows-latest
+            python-version: "3.11"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package in editable mode
+        run: python -m pip install --no-deps -e .
+      - name: Run full verification test suite
+        run: python -m unittest discover -s tests -v
+      - name: Run CLI verification and safety gates
+        run: |
+          periastra-coolops provenance
+          periastra-coolops stage1-gate
+          periastra-coolops stage2-pid-compare
+          periastra-coolops safety-case
+          periastra-coolops shadow-deploy-kit --out-dir shadow_ci_out
+      - name: Build and verify PEP 427 wheel & PEP 625 sdist
+        run: |
+          python build_dist.py
+          python -c "import periastra_coolops as c; assert c.PHYSICAL_FACILITY_VALIDATED is False; assert c.DEFAULT_AUTHORITY_MODE == 'READ_ONLY_ADVISORY'; print('Verified version:', c.__version__)"
