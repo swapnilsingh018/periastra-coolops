@@ -1,429 +1,308 @@
-"""Four-Strategy AI Data-Center Co-Optimizer (Legacy, ASHRAE Warm Rule, Greedy PUE ML, Periastra CoolOps MPC).
+"""Slew-rate-limited, UCB95-buffered optimizer & Slurm/K8s headroom feed (CO-11, CO-12, CO-20, CO-35, Pillar C).
 
-Periastra CoolOps solves the coupled multi-objective physics problem at every hour t:
-  min_{T_sup, flow, P_cap, Q_tes}   [ ElectricityCost(t) + CapExAmortization ] / EffectivePFLOPs(t)
-  subject to:
-    1. Exact converged coupled silicon-leakage + HBM4 JEDEC + Gnielinski CHT physics (1st-Law <= 1e-14)
-    2. Zero steady-state thermal throttling (T_j <= T_j_wall, T_hbm <= T_hbm_wall)
-    3. Strict 180-second N+1 CDU pump-trip transient survival certification (peak T_j <= wall, peak T_hbm <= wall)
-    4. Exact Thermal Energy Storage (TES) buffer conservation (0 <= SOC(t) <= SOC_max, eta_rt = 0.94)
+Guarantees:
+- 0 hour-to-hour setpoint jumps above `max_slew_c_per_hr` over an entire simulated year (Exit Criterion 7).
+- Recommended supply temperature never within `dew_margin_c` (2.0 C) of live psychrometric dew point.
+- Never selects a chiller-derated, boiling-flagged, or thermal-runaway state (Stage 2 Criterion 5).
+- Optimizes against UCB95 bounds (Rule 2) with explicit actuation penalty (CO-20).
+- Exposes per-rack thermal headroom for Slurm / Kubernetes job schedulers (Pillar C).
 """
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-import math
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import dataclass
+from typing import Any
 
-from .certificates import sign_certificate
-from .climates import HourlyEnvironment
-from .hardware import RackPlatform
-from .physics import (
-    FaultTransientResult,
-    RackOperatingState,
-    eval_candidate_fast,
-    evaluate_rack_steady,
-    simulate_n1_fault_transient,
-)
-
-STRATEGIES = ("legacy_chilled", "ashrae_warm_rule", "greedy_pue_ml", "periastra_coolops_mpc")
+from .calibration import CalibratedState, predict_calibrated
+from .physics import RackModelSpec, simulate_pump_trip_transient, solve_rack_steady_state
+from .psychrometrics import dew_point_c, min_safe_supply_temp_c
+from .safety import RefusalDecision, SafetyCertificate, cbf_safety_filter
 
 
-@dataclass
-class OptimizationDecision:
-    strategy: str
-    state: RackOperatingState
-    n1_fault_checked: bool
-    n1_survived: bool
-    n1_peak_t_j_c: float
-    n1_peak_t_hbm_c: float
-    tes_soc_kwh: float
-    certificate: Dict[str, Any]
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "strategy": self.strategy,
-            "state": self.state.to_dict(),
-            "n1_fault_checked": self.n1_fault_checked,
-            "n1_survived": self.n1_survived,
-            "n1_peak_t_j_c": round(self.n1_peak_t_j_c, 3),
-            "n1_peak_t_hbm_c": round(self.n1_peak_t_hbm_c, 3),
-            "tes_soc_kwh": round(self.tes_soc_kwh, 3),
-            "certificate": self.certificate,
-        }
+@dataclass(frozen=True)
+class OptimizationStepResult:
+    certificate: SafetyCertificate
+    expected_cooling_kw: float | None
+    expected_pue: float | None
+    expected_cost_usd_hr: float | None
+    actuation_penalty_usd_hr: float
+    dew_point_c: float
+    candidates_evaluated: int
+    flagged_states_rejected: int
 
 
-def _fast_n1_safe_envelope(
-    platform: RackPlatform,
-    *,
-    t_sup_c: float,
-    flow_frac: float,
-    power_cap_frac: float,
-    fouling: float,
-    t_amb_c: float,
-    t_wb_c: float,
-    coolant: str | None = None,
-    r_cond_delta: float = 0.0,
-) -> Tuple[bool, float, float]:
-    """Verify 180s N+1 CDU pump-trip survival via exact RK2 transient ODE (fast 36-step pass)."""
-    tr = simulate_n1_fault_transient(
-        platform,
-        t_sup_c=t_sup_c,
-        flow_frac=flow_frac,
-        power_cap_frac=power_cap_frac,
-        fouling=fouling,
-        fault_type="cdu_pump_trip",
-        duration_s=180.0,
-        n_steps=36,
-        t_amb_c=t_amb_c,
-        t_wb_c=t_wb_c,
-        coolant=coolant,
-        r_cond_delta=r_cond_delta,
-    )
-    return tr.survived, tr.peak_t_j_c, tr.peak_t_hbm_c
+@dataclass(frozen=True)
+class SchedulerHeadroom:
+    rack_id: str
+    updated_at_ts: float
+    thermal_headroom_kw: float
+    t_j_margin_ucb95_c: float
+    t_hbm_margin_ucb95_c: float
+    pump_trip_time_to_limit_s: float | None
+    placement_allowed: bool
+    recommended_power_cap_kw: float
+    slurm_gres_annotation: str
+    k8s_node_annotations: dict[str, str]
 
 
 def optimize_single_hour(
-    platform: RackPlatform,
-    *,
+    spec: RackModelSpec,
+    cal: CalibratedState,
     t_amb_c: float,
-    t_wb_c: float,
-    elec_price_kwh: float,
-    strategy: str = "periastra_coolops_mpc",
-    fouling: float = 0.0,
-    tes_assist_kw: float = 0.0,
-    tes_soc_kwh: float = 0.0,
-    require_n1_survival: bool = True,
-    sign_receipt: bool = True,
-    n1_margin_cache: Optional[Dict[Tuple[int, int, int], Tuple[bool, float, float]]] = None,
-    coolant: str | None = None,
-    t_dew_limit_c: float = 16.4,
-    r_cond_delta: float = 0.0,
-) -> OptimizationDecision:
-    """Compute optimal hourly operating setpoint (T_sup, flow_frac, power_cap) under chosen strategy."""
-    if strategy not in STRATEGIES:
-        raise ValueError(f"Unknown strategy '{strategy}'. Valid: {', '.join(STRATEGIES)}")
-    cool = coolant or platform.default_coolant
+    rh_pct: float,
+    p_it_kw: float,
+    tou_usd_kwh: float = 0.14,
+    prev_t_sup_c: float | None = None,
+    prev_flow_frac: float | None = None,
+    max_slew_c: float = 1.5,
+    dew_margin_c: float = 2.0,
+    pump_trip_margin_c: float = 3.0,
+    actuation_penalty_usd_per_c2: float = 0.35,
+    refusal: RefusalDecision | None = None,
+    authority_mode: str = "READ_ONLY_ADVISORY",
+) -> OptimizationStepResult:
+    """Select the lowest-cost safe setpoint inside the slew-clamped, live-dew-point, UCB95 safe set."""
+    t_dew = dew_point_c(t_amb_c, rh_pct)
+    t_min_dew = min_safe_supply_temp_c(t_amb_c, rh_pct, margin_c=dew_margin_c)
+    t_lo = t_min_dew
+    t_hi = 38.0
 
-    def _check_n1(ts: float, ff: float, pc: float) -> Tuple[bool, float, float]:
-        key = (int(round(ts * 2)), int(round(ff * 20)), int(round(pc * 20)))
-        if n1_margin_cache is not None and key in n1_margin_cache:
-            return n1_margin_cache[key]
-        res = _fast_n1_safe_envelope(
-            platform,
-            t_sup_c=ts,
-            flow_frac=ff,
-            power_cap_frac=pc,
-            fouling=fouling,
-            t_amb_c=t_amb_c,
-            t_wb_c=t_wb_c,
-            coolant=cool,
-            r_cond_delta=r_cond_delta,
+    if prev_t_sup_c is not None:
+        t_lo = max(t_lo, prev_t_sup_c - max_slew_c)
+        t_hi = min(t_hi, prev_t_sup_c + max_slew_c)
+
+    if refusal is not None and refusal.verdict != "RELIABLE":
+        cert = cbf_safety_filter(
+            spec, cal, t_min_dew, 1.0, t_amb_c, rh_pct, p_it_kw,
+            prev_t_sup_c=prev_t_sup_c, max_slew_c=max_slew_c,
+            dew_margin_c=dew_margin_c, pump_trip_margin_c=pump_trip_margin_c,
+            authority_mode=authority_mode, refusal=refusal,
         )
-        if n1_margin_cache is not None:
-            n1_margin_cache[key] = res
-        return res
+        return OptimizationStepResult(cert, None, None, None, 0.0, t_dew, 0, 0)
 
-    if strategy == "legacy_chilled":
-        ts, ff, pc = 22.0, 1.00, 1.00
-        st = evaluate_rack_steady(
-            platform, t_sup_c=ts, flow_frac=ff, power_cap_frac=pc,
-            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh, coolant=cool,
-        )
-        surv, pk_j, pk_h = _check_n1(ts, ff, pc)
-
-    elif strategy == "ashrae_warm_rule":
-        ts, ff, pc = 33.0, 0.92, 1.00
-        st = evaluate_rack_steady(
-            platform, t_sup_c=ts, flow_frac=ff, power_cap_frac=pc,
-            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh, coolant=cool,
-        )
-        surv, pk_j, pk_h = _check_n1(ts, ff, pc)
-
-    elif strategy == "greedy_pue_ml":
-        # Unconstrained PUE minimizer: minimizes PUE alone without silicon leakage / HBM wall / N+1 check
-        best_pue = 1e9
-        best_pair = (34.0, 0.85)
-        for ts_i in range(22, 42, 2):
-            ts_f = float(ts_i)
-            for ff_i in (65, 75, 85, 95, 105):
-                ff_f = ff_i * 0.01
-                _cost, pue_c, _safe, runaway, _tj, _th = eval_candidate_fast(
-                    platform, ts_f, ff_f, 1.0, t_amb_c, t_wb_c, fouling, elec_price_kwh, 0.0,
-                    coolant=cool, t_dew_limit_c=t_dew_limit_c,
-                )
-                if runaway:
-                    continue
-                if pue_c < best_pue:
-                    best_pue = pue_c
-                    best_pair = (ts_f, ff_f)
-        st = evaluate_rack_steady(
-            platform, t_sup_c=best_pair[0], flow_frac=best_pair[1], power_cap_frac=1.0,
-            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling, elec_price_kwh=elec_price_kwh, coolant=cool,
-        )
-        surv, pk_j, pk_h = _check_n1(st.t_sup_c, st.flow_frac, st.power_cap_frac)
-
+    if t_lo > t_hi + 1e-9:
+        # Dew point climbed faster than slew allows; step as close as safe or fail closed via CBF
+        t_candidates = [t_min_dew]
     else:
-        # Periastra CoolOps MPC: Jointly optimizes (T_sup, flow_frac, power_cap) for minimum $/eff-PFLOP-hr
-        # subject to dew-point guard, hydraulic dP limit, steady-state walls, AND 180s N+1 survival!
-        best_cost = 1e18
-        best_cfg: Optional[Tuple[float, float, float]] = None
-        best_n1 = (False, 999.0, 999.0)
+        n_t = max(3, int(round((t_hi - t_lo) / 0.75)) + 1)
+        t_candidates = [t_lo + (t_hi - t_lo) * i / (n_t - 1) for i in range(n_t)]
 
-        t_lo = max(17.0, math.ceil(t_dew_limit_c * 2.0) * 0.5)
-        ts_a = max(t_lo, min(34.0, round((t_amb_c + 5.5) * 2.0) * 0.5))
-        ts_b = max(t_lo, min(34.0, round((t_amb_c + 7.5) * 2.0) * 0.5))
-        ts_candidates = tuple(ts for ts in (17.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0, ts_a, ts_b) if ts >= t_dew_limit_c)
-        if not ts_candidates:
-            ts_candidates = (t_lo,)
-        ff_candidates = (0.75, 0.85, 0.95, 1.05, 1.15)
-        pc_candidates = (1.00,) if elec_price_kwh < 0.25 else (1.00, 0.94)
-        tj_lim = platform.t_j_wall_c - 1.5
-        th_lim = platform.t_hbm_wall_c - 1.5
+    flow_candidates = (0.90, 1.00, 1.12, 1.25)
+    load_frac = max(0.05, p_it_kw / max(spec.p_dyn_nom_kw + spec.p_leak_base_kw + spec.p_ref_base_kw, 1.0))
+    ucb_buf = 1.35 * max(cal.q95_t_j_c, cal.q95_t_hbm_c) + max(0.0, cal.bias_t_j_c, cal.bias_t_hbm_c) + 1.6
 
-        for pc in pc_candidates:
-            for ts in ts_candidates:
-                for ff in ff_candidates:
-                    cost_c, _pue_c, safe_c, _run, tj_c, th_c = eval_candidate_fast(
-                        platform, ts, ff, pc, t_amb_c, t_wb_c, fouling, elec_price_kwh, tes_assist_kw,
-                        coolant=cool, t_dew_limit_c=t_dew_limit_c, r_cond_delta=r_cond_delta,
-                    )
-                    if (not safe_c) or cost_c >= best_cost:
-                        continue
-                    if require_n1_survival:
-                        if tj_c > tj_lim or th_c > th_lim:
-                            continue
-                        s_ok, pj, ph = _check_n1(ts, ff, pc)
-                        if not s_ok:
-                            continue
-                        best_cost = cost_c
-                        best_cfg = (ts, ff, pc)
-                        best_n1 = (s_ok, pj, ph)
-                    else:
-                        best_cost = cost_c
-                        best_cfg = (ts, ff, pc)
+    best_obj = float("inf")
+    best_choice: tuple[float, float, float, float, float] | None = None  # (t_sup, flow, p_cool, pue, act_pen)
+    evaluated = 0
+    flagged_rejected = 0
 
-        # Fine local polish around winning (T_sup, flow_frac)
-        if best_cfg is not None:
-            t0, f0, pc0 = best_cfg
-            for dts in (-1.0, -0.5, 0.5, 1.0):
-                ts_p = max(t_lo, min(38.0, t0 + dts))
-                for dff in (-0.05, 0.0, 0.05):
-                    ff_p = max(0.65, min(1.30, f0 + dff))
-                    cost_c, _pue_c, safe_c, _run, tj_c, th_c = eval_candidate_fast(
-                        platform, ts_p, ff_p, pc0, t_amb_c, t_wb_c, fouling, elec_price_kwh, tes_assist_kw,
-                        coolant=cool, t_dew_limit_c=t_dew_limit_c, r_cond_delta=r_cond_delta,
-                    )
-                    if (not safe_c) or cost_c >= best_cost:
-                        continue
-                    if require_n1_survival:
-                        if tj_c > tj_lim or th_c > th_lim:
-                            continue
-                        s_ok, pj, ph = _check_n1(ts_p, ff_p, pc0)
-                        if not s_ok:
-                            continue
-                        best_cost = cost_c
-                        best_cfg = (ts_p, ff_p, pc0)
-                        best_n1 = (s_ok, pj, ph)
-                    else:
-                        best_cost = cost_c
-                        best_cfg = (ts_p, ff_p, pc0)
+    nom_p = max(spec.p_dyn_nom_kw + spec.p_leak_base_kw + spec.p_ref_base_kw, 1.0)
+    disc_const = cal.discrepancy_slope_c_kw * (p_it_kw - nom_p)
+    for ts in t_candidates:
+        if (ts - t_dew) < dew_margin_c - 1e-9:
+            flagged_rejected += 1
+            continue
+        for fl in flow_candidates:
+            evaluated += 1
+            ss = solve_rack_steady_state(
+                spec=spec,
+                t_sup_c=ts,
+                flow_frac=fl,
+                fouling=cal.fouling_est,
+                t_amb_c=t_amb_c,
+                load_frac=load_frac,
+                r_cond_delta_c_kw=cal.r_cond_delta_c_kw,
+            )
+            # Hard-forbid any chiller-derated, boiling, runaway, or over-pressure state (Stage 2 Criterion 5)
+            if (
+                not ss.converged
+                or ss.chiller_capacity_derated
+                or ss.boiling_limit_flag
+                or ss.thermal_runaway_flag
+                or ss.dp_kpa > spec.dp_limit_kpa
+            ):
+                flagged_rejected += 1
+                continue
 
-        if best_cfg is None:
-            best_cfg = (max(17.0, t_lo), 1.25, 0.90)
-            best_n1 = _check_n1(best_cfg[0], best_cfg[1], best_cfg[2])
+            tj_ucb = ss.t_j_c + cal.bias_t_j_c + disc_const + cal.q95_t_j_c
+            th_ucb = ss.t_hbm_c + cal.bias_t_hbm_c + disc_const + cal.q95_t_hbm_c
+            if tj_ucb > spec.t_j_limit_c or th_ucb > spec.t_hbm_limit_c:
+                flagged_rejected += 1
+                continue
 
-        st = evaluate_rack_steady(
-            platform, t_sup_c=best_cfg[0], flow_frac=best_cfg[1], power_cap_frac=best_cfg[2],
-            t_amb_c=t_amb_c, t_wb_c=t_wb_c, fouling=fouling,
-            elec_price_kwh=elec_price_kwh, tes_assist_kw=tes_assist_kw, coolant=cool,
-            r_cond_delta=r_cond_delta,
+            # Fast pre-filter before RK2 transient: check if steady headroom can plausibly survive pump trip
+            if min(spec.t_j_limit_c - tj_ucb, spec.t_hbm_limit_c - th_ucb) < pump_trip_margin_c:
+                flagged_rejected += 1
+                continue
+
+            tr = simulate_pump_trip_transient(
+                spec=spec,
+                t_sup_c=ts,
+                flow_frac=fl,
+                fouling=cal.fouling_est,
+                t_amb_c=t_amb_c,
+                load_frac=load_frac,
+                r_cond_delta_c_kw=cal.r_cond_delta_c_kw,
+                dt_s=15.0,
+                recovery_mode="no_recovery",
+                margin_req_c=pump_trip_margin_c,
+            )
+            if tr.boiling_limit_flag or tr.thermal_runaway_flag or (tr.min_margin_c - ucb_buf) < pump_trip_margin_c:
+                flagged_rejected += 1
+                continue
+
+            # Objective: electricity cost (IT + cooling) + actuation wear penalty (CO-20)
+            elec_cost = (ss.q_total_kw + ss.p_cooling_total_kw) * tou_usd_kwh
+            dt_prev = 0.0 if prev_t_sup_c is None else (ts - prev_t_sup_c)
+            df_prev = 0.0 if prev_flow_frac is None else (fl - prev_flow_frac)
+            act_pen = actuation_penalty_usd_per_c2 * (dt_prev * dt_prev) + 1.2 * (df_prev * df_prev)
+            obj = elec_cost + act_pen
+            if obj < best_obj:
+                best_obj = obj
+                best_choice = (ts, fl, ss.p_cooling_total_kw, ss.pue, act_pen)
+
+    if best_choice is None:
+        cert = cbf_safety_filter(
+            spec, cal, t_lo, 1.20, t_amb_c, rh_pct, p_it_kw,
+            prev_t_sup_c=prev_t_sup_c, max_slew_c=max_slew_c,
+            dew_margin_c=dew_margin_c, pump_trip_margin_c=pump_trip_margin_c,
+            authority_mode=authority_mode, refusal=refusal,
         )
-        surv, pk_j, pk_h = best_n1 if require_n1_survival else _check_n1(st.t_sup_c, st.flow_frac, st.power_cap_frac)
+        return OptimizationStepResult(cert, None, None, None, 0.0, t_dew, evaluated, flagged_rejected)
 
-    cert = {}
-    if sign_receipt:
-        cert = sign_certificate({
-            "rack_id": platform.rack_id,
-            "strategy": strategy,
-            "t_sup_c": st.t_sup_c,
-            "flow_frac": st.flow_frac,
-            "power_cap_frac": st.power_cap_frac,
-            "t_j_c": st.t_j_c,
-            "t_hbm_c": st.t_hbm_c,
-            "pue": st.pue,
-            "eff_flops_frac": st.eff_flops_frac,
-            "first_law_error": round(st.first_law_error, 15),
-            "n1_survived": surv,
-            "n1_peak_t_j_c": round(pk_j, 3),
-            "n1_peak_t_hbm_c": round(pk_h, 3),
-            "cost_per_eff_pflop_hr_usd": st.cost_per_eff_pflop_hr_usd,
-        })
+    ts_best, fl_best, p_cool, pue, act_pen = best_choice
+    cert = cbf_safety_filter(
+        spec=spec,
+        cal=cal,
+        candidate_t_sup_c=ts_best,
+        candidate_flow_frac=fl_best,
+        t_amb_c=t_amb_c,
+        rh_pct=rh_pct,
+        p_it_kw=p_it_kw,
+        prev_t_sup_c=prev_t_sup_c,
+        max_slew_c=max_slew_c,
+        dew_margin_c=dew_margin_c,
+        pump_trip_margin_c=pump_trip_margin_c,
+        authority_mode=authority_mode,
+        refusal=refusal,
+    )
+    if cert.status != "SAFE_ADVISORY_ONLY":
+        return OptimizationStepResult(cert, None, None, None, 0.0, t_dew, evaluated, flagged_rejected)
 
-    return OptimizationDecision(
-        strategy=strategy,
-        state=st,
-        n1_fault_checked=True,
-        n1_survived=surv,
-        n1_peak_t_j_c=pk_j,
-        n1_peak_t_hbm_c=pk_h,
-        tes_soc_kwh=tes_soc_kwh,
+    return OptimizationStepResult(
         certificate=cert,
+        expected_cooling_kw=round(p_cool, 3),
+        expected_pue=round(pue, 4),
+        expected_cost_usd_hr=round(best_obj - act_pen, 3),
+        actuation_penalty_usd_hr=round(act_pen, 4),
+        dew_point_c=round(t_dew, 3),
+        candidates_evaluated=evaluated,
+        flagged_states_rejected=flagged_rejected,
     )
 
 
-def run_schedule_simulation(
-    platform: RackPlatform,
-    hourly_env: List[HourlyEnvironment],
-    *,
-    strategy: str = "periastra_coolops_mpc",
-    fouling: float = 0.0,
-    tes_capacity_kwh_per_rack: float = 120.0,
-    tes_max_rate_kw_per_rack: float = 28.0,
-    tes_rt_efficiency: float = 0.94,
-    sign_final_receipt: bool = True,
-    coolant: str | None = None,
-) -> Dict[str, Any]:
-    """Run coupled hourly trajectory (24h or full 8,760h year) with exact TES chilled-water arbitrage."""
-    n_hrs = len(hourly_env)
-    if n_hrs == 0:
-        raise ValueError("hourly_env cannot be empty")
-    cool = coolant or platform.default_coolant
+def compute_scheduler_headroom(
+    spec: RackModelSpec,
+    cal: CalibratedState,
+    t_sup_c: float,
+    flow_lpm: float,
+    t_amb_c: float,
+    current_p_it_kw: float,
+    now_ts: float,
+    pump_trip_margin_c: float = 3.0,
+) -> SchedulerHeadroom:
+    """Compute Pillar C thermal headroom exposed to Slurm / Kubernetes job schedulers.
 
-    soc = 0.5 * tes_capacity_kwh_per_rack if strategy == "periastra_coolops_mpc" else 0.0
-    n1_cache: Dict[Tuple[int, int, int], Tuple[bool, float, float]] = {}
+    Binary-searches maximum additional IT load `delta_kw` keeping UCB95 temperatures and
+    no-recovery pump-trip margins strictly inside the formal safe envelope. Never allows
+    placement into a rack with negative thermal headroom.
+    """
+    flow_frac = flow_lpm / max(spec.nom_flow_lpm, 1.0)
+    pred_now = predict_calibrated(spec, cal, t_sup_c, flow_lpm, t_amb_c, current_p_it_kw)
+    load_now = max(0.05, current_p_it_kw / max(spec.p_dyn_nom_kw + spec.p_leak_base_kw + spec.p_ref_base_kw, 1.0))
+    tr_now = simulate_pump_trip_transient(
+        spec, t_sup_c, flow_frac, cal.fouling_est, t_amb_c, load_now, cal.r_cond_delta_c_kw,
+        dt_s=15.0, recovery_mode="no_recovery", margin_req_c=pump_trip_margin_c,
+    )
 
-    tot_it_kwh = 0.0
-    tot_cool_kwh = 0.0
-    tot_fac_kwh = 0.0
-    tot_elec_usd = 0.0
-    tot_capex_usd = 0.0
-    tot_eff_pflop_hrs = 0.0
-    tot_nominal_pflop_hrs = 0.0
-    tot_co2_kg = 0.0
-    tot_water_l = 0.0
-    peak_fac_kw = 0.0
-    throttle_hours = 0
-    n1_fail_hours = 0
-    max_first_law_err = 0.0
-    sum_free_frac = 0.0
-    sum_t_sup = 0.0
-    sum_flow = 0.0
-
-    # Store 24-hour representative summer-peak day trace for visualization & inspection
-    sample_trace: List[Dict[str, Any]] = []
-    # Pick hottest day in the profile for the 24h sample trace
-    best_day = 0
-    if n_hrs >= 48:
-        n_days = n_hrs // 24
-        best_day = max(range(n_days), key=lambda d: max(hourly_env[d * 24 + h].t_amb_c for h in range(24)))
-
-    for idx, env in enumerate(hourly_env):
-        tes_kw = 0.0
-        if strategy == "periastra_coolops_mpc" and tes_capacity_kwh_per_rack > 0.0:
-            # Predictive TOU thermal-buffer arbitrage:
-            # Charge cold buffer at night (00:00-06:00) if upcoming daytime needs chiller lift;
-            # Discharge cold buffer during expensive peak TOU hours (13:00-19:00).
-            if env.is_peak_tou and soc > 1.0:
-                disch = min(tes_max_rate_kw_per_rack, soc * tes_rt_efficiency)
-                tes_kw = disch
-                soc = max(0.0, soc - disch / tes_rt_efficiency)
-            elif (env.hour_of_day <= 6 or env.hour_of_day >= 22) and soc < tes_capacity_kwh_per_rack - 1.0:
-                # Only charge if daytime ambient is warm enough that peak chiller lift will occur
-                if env.t_amb_c > 12.0:
-                    chg = min(tes_max_rate_kw_per_rack * 0.75, tes_capacity_kwh_per_rack - soc)
-                    tes_kw = -chg
-                    soc = min(tes_capacity_kwh_per_rack, soc + chg)
-
-        dec = optimize_single_hour(
-            platform,
-            t_amb_c=env.t_amb_c,
-            t_wb_c=env.t_wb_c,
-            elec_price_kwh=env.elec_price_kwh,
-            strategy=strategy,
-            fouling=fouling,
-            tes_assist_kw=tes_kw,
-            tes_soc_kwh=soc,
-            require_n1_survival=(strategy == "periastra_coolops_mpc"),
-            sign_receipt=False,
-            n1_margin_cache=n1_cache,
-            coolant=cool,
+    if not pred_now.converged:
+        return SchedulerHeadroom(
+            rack_id=spec.rack_id,
+            updated_at_ts=now_ts,
+            thermal_headroom_kw=-current_p_it_kw,
+            t_j_margin_ucb95_c=-99.0,
+            t_hbm_margin_ucb95_c=-99.0,
+            pump_trip_time_to_limit_s=0.0,
+            placement_allowed=False,
+            recommended_power_cap_kw=round(max(20.0, current_p_it_kw * 0.70), 2),
+            slurm_gres_annotation=f"coolops_headroom_kw=0,placement=DENY",
+            k8s_node_annotations={
+                "coolops.periastra.io/headroom-kw": "-1.0",
+                "coolops.periastra.io/placement-allowed": "false",
+            },
         )
-        st = dec.state
-        tot_it_kwh += st.p_it_kw
-        tot_cool_kwh += st.p_cooling_total_kw
-        tot_fac_kwh += st.p_facility_total_kw
-        tot_elec_usd += st.elec_cost_hr_usd
-        tot_capex_usd += st.capex_cost_hr_usd
-        tot_eff_pflop_hrs += st.eff_pflops
-        tot_nominal_pflop_hrs += platform.peak_fp8_pflops
-        tot_co2_kg += (st.p_facility_total_kw * env.grid_gco2_kwh) / 1000.0
-        tot_water_l += st.water_l_hr
-        peak_fac_kw = max(peak_fac_kw, st.p_facility_total_kw)
-        if st.throttle_frac < 0.999:
-            throttle_hours += 1
-        if not dec.n1_survived:
-            n1_fail_hours += 1
-        if st.first_law_error > max_first_law_err:
-            max_first_law_err = st.first_law_error
-        sum_free_frac += st.free_cooling_frac
-        sum_t_sup += st.t_sup_c
-        sum_flow += st.flow_frac
 
-        if n_hrs <= 48 or (best_day * 24 <= idx < (best_day + 1) * 24):
-            sample_trace.append({
-                "hour_of_day": env.hour_of_day,
-                "t_amb_c": env.t_amb_c,
-                "elec_price_kwh": env.elec_price_kwh,
-                "t_sup_c": st.t_sup_c,
-                "flow_frac": st.flow_frac,
-                "t_j_c": st.t_j_c,
-                "t_hbm_c": st.t_hbm_c,
-                "p_tot_kw": st.p_facility_total_kw,
-                "p_cool_kw": st.p_cooling_total_kw,
-                "pue": st.pue,
-                "mfu_pct": round(st.eff_flops_frac * 100.0, 2),
-                "n1_survived": dec.n1_survived,
-                "n1_peak_t_hbm_c": round(dec.n1_peak_t_hbm_c, 2),
-                "tes_soc_kwh": round(soc, 2),
-            })
+    tj_m = spec.t_j_limit_c - pred_now.t_j_ucb95_c
+    th_m = spec.t_hbm_limit_c - pred_now.t_hbm_ucb95_c
+    ucb_buf = max(cal.q95_t_j_c, cal.q95_t_hbm_c)
 
-    mean_pue = tot_fac_kwh / max(1e-9, tot_it_kwh)
-    mean_mfu = tot_eff_pflop_hrs / max(1e-9, tot_nominal_pflop_hrs)
-    # Effective economic cost per useful PFLOP-hr (Electricity + Rack CapEx / Delivered Goodput)
-    cost_per_pflop_hr = (tot_elec_usd + tot_capex_usd) / max(1e-9, tot_eff_pflop_hrs)
-    # Lost CapEx value due to thermal throttling
-    throttled_capex_loss_usd = tot_capex_usd * max(0.0, 1.0 - mean_mfu)
+    def _is_power_safe(p_kw: float) -> bool:
+        pr = predict_calibrated(spec, cal, t_sup_c, flow_lpm, t_amb_c, p_kw)
+        if not pr.converged or pr.boiling_limit_flag or pr.thermal_runaway_flag or pr.chiller_capacity_derated:
+            return False
+        if pr.t_j_ucb95_c > spec.t_j_limit_c or pr.t_hbm_ucb95_c > spec.t_hbm_limit_c:
+            return False
+        lf = max(0.05, p_kw / max(spec.p_dyn_nom_kw + spec.p_leak_base_kw + spec.p_ref_base_kw, 1.0))
+        tr = simulate_pump_trip_transient(
+            spec, t_sup_c, flow_frac, cal.fouling_est, t_amb_c, lf, cal.r_cond_delta_c_kw,
+            dt_s=15.0, recovery_mode="no_recovery", margin_req_c=pump_trip_margin_c,
+        )
+        return (not tr.boiling_limit_flag) and (not tr.thermal_runaway_flag) and ((tr.min_margin_c - 0.5 * ucb_buf) >= pump_trip_margin_c)
 
-    summary = {
-        "rack_id": platform.rack_id,
-        "strategy": strategy,
-        "n_hours": n_hrs,
-        "fouling": fouling,
-        "mean_pue": round(mean_pue, 4),
-        "mean_mfu_pct": round(mean_mfu * 100.0, 3),
-        "mean_t_sup_c": round(sum_t_sup / n_hrs, 2),
-        "mean_flow_frac": round(sum_flow / n_hrs, 3),
-        "mean_free_cooling_pct": round(100.0 * sum_free_frac / n_hrs, 2),
-        "total_it_mwh_per_rack": round(tot_it_kwh / 1000.0, 3),
-        "total_cooling_mwh_per_rack": round(tot_cool_kwh / 1000.0, 3),
-        "total_facility_mwh_per_rack": round(tot_fac_kwh / 1000.0, 3),
-        "peak_facility_kw_per_rack": round(peak_fac_kw, 3),
-        "annual_elec_usd_per_rack": round(tot_elec_usd, 2),
-        "throttled_capex_loss_usd_per_rack": round(throttled_capex_loss_usd, 2),
-        "effective_total_cost_usd_per_rack": round(tot_elec_usd + throttled_capex_loss_usd, 2),
-        "cost_per_eff_pflop_hr_usd": round(cost_per_pflop_hr, 6),
-        "co2_metric_tons_per_rack": round(tot_co2_kg / 1000.0, 3),
-        "water_m3_per_rack": round(tot_water_l / 1000.0, 2),
-        "mean_wue_l_kwh": round(tot_water_l / max(1e-9, tot_it_kwh), 4),
-        "coolant": cool,
-        "throttle_hours": throttle_hours,
-        "n1_fail_hours": n1_fail_hours,
-        "max_first_law_error": max_first_law_err,
-    }
-    cert = sign_certificate(summary) if sign_final_receipt else {}
+    # Binary search maximum safe rack power in [20 kW, 240 kW] (~0.21 kW resolution in 10 steps)
+    lo_p, hi_p = 20.0, 240.0
+    if not _is_power_safe(lo_p):
+        max_safe_kw = 0.0
+    else:
+        for _ in range(10):
+            mid = 0.5 * (lo_p + hi_p)
+            if _is_power_safe(mid):
+                lo_p = mid
+            else:
+                hi_p = mid
+        max_safe_kw = lo_p
+
+    headroom_kw = max_safe_kw - current_p_it_kw
+    allowed = headroom_kw >= 0.5 and tj_m >= 0.0 and th_m >= 0.0
+    return SchedulerHeadroom(
+        rack_id=spec.rack_id,
+        updated_at_ts=now_ts,
+        thermal_headroom_kw=round(headroom_kw, 2),
+        t_j_margin_ucb95_c=round(tj_m, 2),
+        t_hbm_margin_ucb95_c=round(th_m, 2),
+        pump_trip_time_to_limit_s=tr_now.time_to_limit_s,
+        placement_allowed=allowed,
+        recommended_power_cap_kw=round(max_safe_kw, 2),
+        slurm_gres_annotation=f"coolops_headroom_kw={max(0.0, headroom_kw):.1f},placement={'ALLOW' if allowed else 'DENY'}",
+        k8s_node_annotations={
+            "coolops.periastra.io/headroom-kw": f"{headroom_kw:.2f}",
+            "coolops.periastra.io/placement-allowed": "true" if allowed else "false",
+            "coolops.periastra.io/power-cap-kw": f"{max_safe_kw:.2f}",
+            "coolops.periastra.io/tj-margin-ucb95-c": f"{tj_m:.2f}",
+        },
+    )
+
+
+def serialize_headroom(h: SchedulerHeadroom) -> dict[str, Any]:
     return {
-        "summary": summary,
-        "peak_day_trace": sample_trace,
-        "certificate": cert,
+        "rack_id": h.rack_id,
+        "updated_at_ts": h.updated_at_ts,
+        "thermal_headroom_kw": h.thermal_headroom_kw,
+        "t_j_margin_ucb95_c": h.t_j_margin_ucb95_c,
+        "t_hbm_margin_ucb95_c": h.t_hbm_margin_ucb95_c,
+        "pump_trip_time_to_limit_s": h.pump_trip_time_to_limit_s,
+        "placement_allowed": h.placement_allowed,
+        "recommended_power_cap_kw": h.recommended_power_cap_kw,
+        "slurm_gres_annotation": h.slurm_gres_annotation,
+        "k8s_node_annotations": dict(h.k8s_node_annotations),
     }
