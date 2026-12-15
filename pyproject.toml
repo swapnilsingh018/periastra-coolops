@@ -9,7 +9,7 @@ description = "Zero-dependency, fail-closed liquid-cooling digital twin, read-on
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
-authors = [{name = "Swapnil Kumar Singh", email = "swapnil@swapnilsingh.co.in"}]
+authors = [{name = "Swapnil Kumar Singh", email = "swapnilsingh.ph@gmail.com"}]
 keywords = ["liquid-cooling", "ai-datacenter", "digital-twin", "thermal-management", "fault-diagnosis", "conformal-prediction", "modbus", "redfish", "control-barrier-function", "openfoam"]
 classifiers = [
     "Development Status :: 4 - Beta",
