@@ -21,6 +21,7 @@ DEFAULT_AUTHORITY_MODE: str = "READ_ONLY_ADVISORY"
 
 from .provenance import CONSTANT_REGISTRY, ConstantSpec, report_savings_range
 from .psychrometrics import dew_point_c, min_safe_supply_temp_c, wet_bulb_approx_c
+from .manifold import ManifoldResult, ManifoldSpec, solve_multirack_manifold
 from .physics import (
     CoolantProps,
     FluidType,
@@ -52,6 +53,9 @@ __all__ = [
     "dew_point_c",
     "min_safe_supply_temp_c",
     "wet_bulb_approx_c",
+    "ManifoldSpec",
+    "ManifoldResult",
+    "solve_multirack_manifold",
     "CoolantProps",
     "FluidType",
     "MicrochannelGeometry",
