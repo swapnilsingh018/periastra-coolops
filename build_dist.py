@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 PKG = "periastra_coolops"
 DIST_NAME = "periastra_coolops"
-VERSION = "0.9.0"
+VERSION = "1.0.0"
 DIST_DIR = ROOT / "dist"
 
 
@@ -32,7 +32,7 @@ def _metadata_text() -> str:
         "Project-URL: Repository, https://github.com/swapnilsingh018/periastra-coolops\n"
         "Requires-Python: >=3.10\n"
         "Description-Content-Type: text/markdown\n"
-        "Classifier: Development Status :: 4 - Beta\n"
+        "Classifier: Development Status :: 5 - Production/Stable\n"
         "Classifier: Intended Audience :: Science/Research\n"
         "Classifier: License :: OSI Approved :: Apache Software License\n"
         "Classifier: Operating System :: OS Independent\n"

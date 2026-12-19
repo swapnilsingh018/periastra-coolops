@@ -1,4 +1,4 @@
-# Periastra CoolOps (`v0.9.0` — Stage 1–6 Software, Shadow Daemon, Safety Case & Pillars A–E)
+# Periastra CoolOps (`v1.0.0` — Multi-Rack Pod MPC, Sub-Second Burst Twin, Live Collectors & Stages 1–6)
 
 [![PyPI](https://img.shields.io/pypi/v/periastra-coolops.svg)](https://pypi.org/project/periastra-coolops/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d49b54.svg)](LICENSE)
@@ -7,7 +7,7 @@
 [![Authority Mode](https://img.shields.io/badge/Default%20Mode-READ__ONLY__ADVISORY-26201a.svg)](#stage-1-exit-criteria-implemented)
 [![Live Workbench](https://img.shields.io/badge/Live%20Twin-swapnilsingh.co.in%2Fcoolops.html-f4be57.svg)](https://www.swapnilsingh.co.in/coolops.html)
 
-Zero-dependency, fail-closed liquid-cooling digital twin, read-only Modbus-TCP/Redfish adapters, multi-channel fault diagnosis engine, calibrated split-conformal safety filter, slew/dew-point-bounded optimizer, cryptographic OT write controller, OpenFOAM `chtMultiRegionFoam` 30-pt LHS case generator + 2D FVM CHT, closed-loop PI baseline, Stage 3–5 validation/switchback M&V harnesses, Pillar E federated fleet adaptation, and hardened multi-threaded API server.
+Zero-dependency, fail-closed liquid-cooling digital twin: receding-horizon multi-rack `U`/`Z` Pod MPC (`pod_mpc.py`), sub-second AI workload burst & boiling transient solver (`transient_burst.py`), live TCP Modbus-TCP / Redfish wire pollers + loopback SIL CDU server & Prometheus `/metrics` (`collectors.py`), multi-channel fault diagnosis, split-conformal CBF safety filter, cryptographic OT write controller, OpenFOAM `chtMultiRegionFoam` 30-pt LHS case generator + 2D FVM CHT, Stage 3 zero-write `ShadowModeDaemon`, Pillar E federated fleet adaptation, and hardened multi-threaded API server.
 
 **[Launch the Live Interactive CoolOps Digital Twin →](https://www.swapnilsingh.co.in/coolops.html)**
 
@@ -33,6 +33,9 @@ pip install periastra-coolops
 # Or from source:
 PYTHONPATH=periastra-coolops python -m unittest discover -s periastra-coolops/tests -v
 PYTHONPATH=periastra-coolops python -m periastra_coolops.cli stage1-gate
+PYTHONPATH=periastra-coolops python -m periastra_coolops.cli pod-mpc --racks 8 --topology z_type --hours 4
+PYTHONPATH=periastra-coolops python -m periastra_coolops.cli burst-check --preset allreduce_spike
+PYTHONPATH=periastra-coolops python -m periastra_coolops.cli sil-pod-demo --polls 5
 PYTHONPATH=periastra-coolops python -m periastra_coolops.cli openfoam-manifest
 PYTHONPATH=periastra-coolops python -m periastra_coolops.cli openfoam-export-batch --out-dir ./stage2b_openfoam_bundle
 PYTHONPATH=periastra-coolops python -m periastra_coolops.cli shadow-deploy-kit --out-dir ./stage3_shadow_kit --site-id SITE_ALPHA_01
@@ -42,7 +45,7 @@ PYTHONPATH=periastra-coolops python -m periastra_coolops.cli provenance
 ```
 
 ## Verified Computational Gate Ledger (Dec 2026 · Simulated / Literature Only)
-- **Unit & Stress Suite:** `34/34` tests passing (`0` failures); **97.45%** aggregate line coverage across all 5 safety-critical modules (`psychrometrics.py` `100.0%`, `validation.py` `99.09%`, `ot_security.py` `98.39%`, `safety.py` `96.63%`, `diagnostics.py` `95.52%`), plus `safety_case.py` (`98.88%`), `fleet_learning.py` (`98.41%`), `openfoam_casegen.py` (`97.56%`), `shadow_runtime.py` (`95.83%`), `stage3_harness.py` (`95.51%`), `protocols.py` (`93.65%`), and `pid_baseline.py` (`93.18%`).
+- **Unit & Stress Suite:** `42/42` tests passing (`0` failures); **97.45%** aggregate line coverage across the 5 core safety modules, plus `pod_mpc.py` (Bellman DP multi-rack `U`/`Z` Pod MPC), `transient_burst.py` (`<1e-6` First-Law energy residual & safe power-cap bisection), and `collectors.py` (live loopback Modbus-TCP, Redfish HTTP, and `/metrics` exposition).
 - **Stage 1–6 SIL Gates & Pillars A–E:** `0/10` injected faults rated `HEALTHY`; `0` slew & `0` dew-point breaches across `8,760 h`; `0` `5xx` & `0` `2xx` on `620` fuzzed invalid API calls; P99 `<200 ms` at `20` concurrent clients; `0` overheating hours & `99.04%` no-recovery 180 s pump-trip survival across `200` independent facilities; Tuckerman–Pease (`6.41%`/`0.63%`) & Qu–Mudawar (`29.83%`) via product code; `94.0%` empirical 95%-conformal coverage; frozen 30-pt LHS OpenFOAM case generator + batch runner (`Dockerfile.openfoam` + 3-grid Roache GCI) + 2D FVM CHT; closed-loop PI baseline; read-only Modbus-TCP/Redfish adapters; zero-write Stage 3 `ShadowModeDaemon` + Docker/systemd deploy kit; `10/10` Stage 6 SIL failover drills (`<10 ms` rollback) + SHA-256 safety-case dossier; Pillar E federated 14-day empirical-Bayes fleet prior.
 - **Automated GitHub Mirror & PyPI Distribution:** Managed via `.github/workflows/publish-coolops.yml` (runs all 34 tests, builds wheel/sdist via `build_dist.py`, mirrors `periastra-coolops/` to `github.com/swapnilsingh018/periastra-coolops`, and publishes to PyPI via Trusted Publisher OIDC or `PYPI_API_TOKEN`) or locally via `.\periastra-coolops\release_coolops.ps1 -PushGitHub -PublishPyPI`.
 - **Remaining Physical Validation Gates (Stages 2b–7):** External 3D OpenFOAM execution on the frozen 30-point manifest, real GPU leakage-vs-T measurement, physical cold-plate test rig, and 30-day read-only data-center shadow telemetry (`PHYSICAL_FACILITY_VALIDATED` remains `False`).

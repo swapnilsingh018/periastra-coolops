@@ -277,7 +277,7 @@ def generate_safety_case_report() -> dict[str, Any]:
 
     doc: dict[str, Any] = {
         "schema": "periastra.coolops.safety_case.v1",
-        "version": "0.9.0",
+        "version": "1.0.0",
         "physical_facility_validated": False,
         "default_authority_mode": "READ_ONLY_ADVISORY",
         "unattended_write_authorized": False,
