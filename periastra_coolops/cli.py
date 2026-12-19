@@ -1,4 +1,4 @@
-"""CLI entrypoint for Periastra CoolOps v1.0.0."""
+"""CLI entrypoint for Periastra CoolOps v1.1.0."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import time
 from .calibration import CalibratedState
 from .collectors import ModbusTCPClient, SILModbusTCPServer, render_prometheus_metrics
 from .manifold import ManifoldSpec
+from .mgx_cad_twin import solve_mgx_rack_3d_digital_twin
 from .openfoam_batch import (
     export_openfoam_stage2b_batch,
     export_stage3_shadow_deploy_kit,
@@ -51,7 +52,7 @@ def _default_cal(spec: RackModelSpec) -> CalibratedState:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="periastra-coolops", description="Periastra CoolOps v1.0.0 CLI")
+    parser = argparse.ArgumentParser(prog="periastra-coolops", description="Periastra CoolOps v1.1.0 CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("stage1-gate", help="Run consolidated computational Stage 1 & Stage 2 stress suite")
     sub.add_parser("provenance", help="Print hardware & physical constant provenance registry")
@@ -83,6 +84,12 @@ def main(argv: list[str] | None = None) -> int:
     p_sil = sub.add_parser("sil-pod-demo", help="Run loopback Modbus-TCP SIL CDU + ShadowModeDaemon + Prometheus snapshot")
     p_sil.add_argument("--polls", type=int, default=5, help="Number of TCP Modbus-TCP polling cycles")
 
+    p_mgx = sub.add_parser("mgx-twin", help="Run NVIDIA MGX V1.2 / VR_NVL144 CAD-grounded rack + tray digital twin")
+    p_mgx.add_argument("--t-sup", type=float, default=24.0)
+    p_mgx.add_argument("--flow-frac", type=float, default=1.0)
+    p_mgx.add_argument("--topology", choices=("u_type", "z_type"), default="z_type")
+    p_mgx.add_argument("--fluid", choices=("pg25", "water"), default="pg25")
+
     p_srv = sub.add_parser("serve", help="Start hardened multi-threaded HTTP API + Prometheus /metrics server")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8091)
@@ -94,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(rep, indent=2))
         return 0 if rep["all_computational_gates_passed"] else 1
     if args.cmd == "provenance":
-        print(json.dumps({"version": "1.0.0", "physical_facility_validated": False, "constants": provenance_export()}, indent=2))
+        print(json.dumps({"version": "1.1.0", "physical_facility_validated": False, "constants": provenance_export()}, indent=2))
         return 0
     if args.cmd == "openfoam-manifest":
         print(json.dumps(generate_lhs_30_manifest(), indent=2))
@@ -146,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         ]
         plan = optimize_pod_mpc(spec, mf, cal, horizon, prev_t_sup_c=23.0)
         print(json.dumps({
-            "version": "1.0.0",
+            "version": "1.1.0",
             "physical_facility_validated": False,
             "authority_mode": plan.authority_mode,
             "topology": plan.topology,
@@ -192,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
                     rec = daemon.process_sample(sample)
                     records.append(asdict(rec))
                 metrics = render_prometheus_metrics(
-                    version="1.0.0",
+                    version="1.1.0",
                     authority_mode=daemon.authority_mode,
                     physical_facility_validated=False,
                     request_counts={"sil_modbus_polls": args.polls},
@@ -209,6 +216,15 @@ def main(argv: list[str] | None = None) -> int:
             finally:
                 srv.stop_background()
                 ledger.close()
+        return 0
+    if args.cmd == "mgx-twin":
+        twin = solve_mgx_rack_3d_digital_twin(
+            t_sup_c=args.t_sup,
+            rack_flow_frac=args.flow_frac,
+            topology=args.topology,
+            fluid=args.fluid,
+        )
+        print(json.dumps(asdict(twin), indent=2))
         return 0
     if args.cmd == "serve":
         srv = CoolOpsAPIServer((args.host, args.port), api_token=args.token)

@@ -89,6 +89,14 @@ class RackModelSpec:
     chiller_derate_start_c: float = 35.0
     chiller_derate_slope_per_c: float = 0.022
     fluid: FluidType = "pg25"
+    r_interposer_cw: float = math.inf
+
+
+def _lateral_conductance_kw_c(spec: RackModelSpec) -> float:
+    """Bi-directional 2.5D CoWoS interposer lateral conductance (kW/C) between GPU and HBM4."""
+    if not math.isfinite(spec.r_interposer_cw) or spec.r_interposer_cw <= 0.0:
+        return 0.0
+    return 1.0 / spec.r_interposer_cw
 
 
 @dataclass(frozen=True)
@@ -128,6 +136,19 @@ class TransientResult:
     time_to_limit_s: float | None
     boiling_limit_flag: bool
     thermal_runaway_flag: bool
+
+
+@dataclass(frozen=True)
+class FoldStabilityMetrics:
+    """Analytical 2x2 saddle-node thermal-runaway Jacobian sensitivity metrics."""
+
+    converged: bool
+    t_j_c: float
+    t_hbm_c: float
+    det_j: float
+    fold_gain: float
+    fold_margin_pct: float
+    amplified_ucb_scale: float
 
 
 def coolant_properties(fluid: FluidType, t_c: float, p_bar_abs: float = 2.0) -> CoolantProps:
@@ -372,19 +393,20 @@ def solve_rack_steady_state(
         dq_ref_dth = (math.log(2.0) / 10.0) * q_ref
 
         q_tot = p_dyn + q_leak + q_ref
-        # Coupled steady-state residuals: f1 = Tj - (Tsup + Q_gpu_eff * r_gpu), f2 = Thbm - (Tsup + Q_hbm_eff * r_hbm)
-        # Partition heat flux conservatively between GPU logic and stacked HBM4
-        f1 = t_j - (t_sup_c + q_tot * r_gpu)
-        f2 = t_hbm - (t_sup_c + q_tot * r_hbm)
+        g_lat = _lateral_conductance_kw_c(spec)
+        q_lat = (t_j - t_hbm) * g_lat
+        # Coupled steady-state residuals with 2.5D CoWoS lateral cross-talk (conserves Q_j + Q_h = 2*Q_tot)
+        f1 = t_j - (t_sup_c + (q_tot - q_lat) * r_gpu)
+        f2 = t_hbm - (t_sup_c + (q_tot + q_lat) * r_hbm)
 
         if max(abs(f1), abs(f2)) < 1e-11:
             converged = True
             break
 
-        j11 = 1.0 - r_gpu * dq_leak_dtj
-        j12 = -r_gpu * dq_ref_dth
-        j21 = -r_hbm * dq_leak_dtj
-        j22 = 1.0 - r_hbm * dq_ref_dth
+        j11 = 1.0 - r_gpu * (dq_leak_dtj - g_lat)
+        j12 = -r_gpu * (dq_ref_dth + g_lat)
+        j21 = -r_hbm * (dq_leak_dtj + g_lat)
+        j22 = 1.0 - r_hbm * (dq_ref_dth - g_lat)
         det = j11 * j22 - j12 * j21
 
         # Saddle-node fold / thermal runaway wall: det(J) <= 0 means no stable equilibrium exists
@@ -567,11 +589,13 @@ def simulate_pump_trip_transient(
         q_ref = p_ref0 * (2.0 ** max(-10.0, min(10.0, (th - 65.0) / 10.0)))
         q_tot = p_dyn + q_leak + q_ref
 
-        # Heat transfer from silicon/HBM into coolant node and coolant rejection
+        # Heat transfer from silicon/HBM into coolant node + bidirectional CoWoS interposer coupling
+        g_lat = _lateral_conductance_kw_c(spec)
+        q_lat = (tj - th) * g_lat
         q_j_out = (tj - tc) / r_j_to_c
         q_h_out = (th - tc) / r_h_to_c
-        dtj = (q_tot - q_j_out) / spec.c_th_silicon_kj_c
-        dth = (q_tot - q_h_out) / spec.c_th_hbm_kj_c
+        dtj = (q_tot - q_j_out - q_lat) / spec.c_th_silicon_kj_c
+        dth = (q_tot - q_h_out + q_lat) / spec.c_th_hbm_kj_c
         # Bulk coolant thermal balance (2 * mcp * (tc - t_sup) == mcp * (t_out - t_sup))
         dtc = (0.5 * (q_j_out + q_h_out) - 2.0 * mcp * (tc - t_sup_c)) / spec.c_th_coolant_kj_c
         return dtj, dth, dtc
@@ -610,4 +634,72 @@ def simulate_pump_trip_transient(
         time_to_limit_s=time_to_limit,
         boiling_limit_flag=boiling_hit,
         thermal_runaway_flag=runaway_hit,
+    )
+
+
+def compute_fold_stability(
+    spec: RackModelSpec,
+    t_sup_c: float,
+    flow_frac: float,
+    fouling: float,
+    t_amb_c: float,
+    load_frac: float = 1.0,
+    r_cond_delta_c_kw: float = 0.0,
+) -> FoldStabilityMetrics:
+    """Compute exact 2x2 Newton Jacobian determinant and disturbance amplification ||J^-1||_inf.
+
+    Measures distance to the electro-thermal saddle-node bifurcation (thermal runaway wall).
+    Near normal load det_j ~ 0.90 and fold_gain ~ 1.1; as det_j -> 0, fold_gain -> inf,
+    enabling heteroscedastic fold-conditioned conformal safety bounds.
+    """
+    ss = solve_rack_steady_state(
+        spec,
+        t_sup_c=t_sup_c,
+        flow_frac=flow_frac,
+        fouling=fouling,
+        t_amb_c=t_amb_c,
+        load_frac=load_frac,
+        r_cond_delta_c_kw=r_cond_delta_c_kw,
+    )
+    if not ss.converged or ss.thermal_runaway_flag:
+        return FoldStabilityMetrics(
+            converged=False,
+            t_j_c=math.nan,
+            t_hbm_c=math.nan,
+            det_j=0.0,
+            fold_gain=math.inf,
+            fold_margin_pct=0.0,
+            amplified_ucb_scale=4.0,
+        )
+
+    props = coolant_properties(spec.fluid, t_sup_c + 6.0, spec.loop_pressure_bar_abs)
+    flow_m3_s = (spec.nom_flow_lpm * flow_frac) / 60000.0
+    m_dot_cp_kw_c = (props.rho_kg_m3 * flow_m3_s * props.cp_j_kgk) / 1000.0
+    ua_eff = spec.ua_clean_kw_c * (flow_frac ** 0.52) * max(0.12, 1.0 - 0.82 * fouling)
+    r_conv = 1.0 / ua_eff
+    r_bulk = 0.5 / m_dot_cp_kw_c
+    r_gpu = spec.r_cond_gpu_c_kw + r_cond_delta_c_kw + r_conv + r_bulk
+    r_hbm = spec.r_cond_hbm_c_kw + r_cond_delta_c_kw + r_conv + r_bulk
+
+    dq_leak_dtj = spec.gamma_leak_per_c * ss.q_leak_kw
+    dq_ref_dth = (math.log(2.0) / 10.0) * ss.q_refresh_kw
+    g_lat = _lateral_conductance_kw_c(spec)
+
+    j11 = 1.0 - r_gpu * (dq_leak_dtj - g_lat)
+    j12 = -r_gpu * (dq_ref_dth + g_lat)
+    j21 = -r_hbm * (dq_leak_dtj + g_lat)
+    j22 = 1.0 - r_hbm * (dq_ref_dth - g_lat)
+    det_j = max(1e-9, j11 * j22 - j12 * j21)
+
+    norm_j_inv = max(abs(j22) + abs(j12), abs(j21) + abs(j11)) / det_j
+    margin_pct = max(0.0, min(100.0, 100.0 * det_j))
+    ucb_scale = max(1.0, min(4.0, norm_j_inv / 1.35))
+    return FoldStabilityMetrics(
+        converged=True,
+        t_j_c=ss.t_j_c,
+        t_hbm_c=ss.t_hbm_c,
+        det_j=det_j,
+        fold_gain=norm_j_inv,
+        fold_margin_pct=margin_pct,
+        amplified_ucb_scale=ucb_scale,
     )

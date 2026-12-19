@@ -1,4 +1,4 @@
-"""Periastra CoolOps v1.0.0 — Stage 1–6 Software, Protocols, Multi-Rack Pod MPC, Sub-Second Burst & Live Collectors.
+"""Periastra CoolOps v1.1.0 — CAD-Grounded MGX V1.2 Twin, CoWoS Coupling, Kirchhoff N+1, Fold CBF, Pod MPC & Live Collectors.
 
 Pre-hardware, zero-dependency liquid-cooling thermal twin, strict telemetry
 validator, read-only Modbus-TCP & Redfish wire collectors, multi-channel fault
@@ -15,7 +15,7 @@ Honesty invariants (Non-Negotiable Guidelines #1–#19):
 
 from __future__ import annotations
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 PHYSICAL_FACILITY_VALIDATED: bool = False
 DEFAULT_AUTHORITY_MODE: str = "READ_ONLY_ADVISORY"
 
@@ -26,13 +26,25 @@ from .collectors import (
     render_prometheus_metrics,
 )
 from .manifold import ManifoldResult, ManifoldSpec, solve_multirack_manifold
+from .mgx_cad_twin import (
+    MGX_CAD_PROVENANCE,
+    MGXDropResult,
+    MGXRackDigitalTwinResult,
+    MGXTrayHydraulicResult,
+    mgx_vr_nvl144_rack_spec,
+    solve_mgx_rack_3d_digital_twin,
+    solve_mgx_tray_network,
+)
+from .observer import ObserverSnapshot, PhysicsStateObserver
 from .physics import (
     CoolantProps,
     FluidType,
+    FoldStabilityMetrics,
     MicrochannelGeometry,
     RackModelSpec,
     SteadyStateResult,
     TransientResult,
+    compute_fold_stability,
     coolant_properties,
     microchannel_cht_solve,
     simulate_pump_trip_transient,
@@ -78,6 +90,13 @@ __all__ = [
     "ManifoldSpec",
     "ManifoldResult",
     "solve_multirack_manifold",
+    "MGX_CAD_PROVENANCE",
+    "MGXDropResult",
+    "MGXTrayHydraulicResult",
+    "MGXRackDigitalTwinResult",
+    "mgx_vr_nvl144_rack_spec",
+    "solve_mgx_tray_network",
+    "solve_mgx_rack_3d_digital_twin",
     "PodHorizonStep",
     "PodMPCStepDecision",
     "PodMPCPlan",
@@ -86,6 +105,10 @@ __all__ = [
     "BurstTransientResult",
     "preset_burst_profile",
     "simulate_ai_burst",
+    "ObserverSnapshot",
+    "PhysicsStateObserver",
+    "FoldStabilityMetrics",
+    "compute_fold_stability",
     "CoolantProps",
     "FluidType",
     "MicrochannelGeometry",

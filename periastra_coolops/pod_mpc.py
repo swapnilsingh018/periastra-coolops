@@ -22,7 +22,7 @@ from typing import Any, Literal, Sequence
 from .calibration import CalibratedState
 from .manifold import ManifoldResult, ManifoldSpec, solve_multirack_manifold
 from .optimizer import SchedulerHeadroom, compute_scheduler_headroom, serialize_headroom
-from .physics import RackModelSpec
+from .physics import RackModelSpec, compute_fold_stability, solve_rack_steady_state
 from .psychrometrics import dew_point_c, min_safe_supply_temp_c
 from .safety import RefusalDecision
 from .transient_burst import BurstSegment, simulate_ai_burst
@@ -64,6 +64,7 @@ class PodMPCStepDecision:
     compute_value_usd: float
     net_value_usd: float
     reason: str
+    fold_margin_pct: float = 100.0
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,28 @@ def _evaluate_candidate(
         (manifold.rack_load_fracs[i] * power_cap_frac) if i < len(manifold.rack_load_fracs) else eff_load
         for i in range(manifold.n_racks)
     )
+    max_foul = max(manifold.branch_fouling_factors) if manifold.branch_fouling_factors else cal.fouling_est
+    max_load = max(scaled_loads) if scaled_loads else eff_load
+    # Fast single-rack upper-bound pre-screen before running full M-rack Kirchhoff manifold loop
+    ss_fast = solve_rack_steady_state(
+        rack_spec,
+        t_sup_c=t_sup_c,
+        flow_frac=total_flow_frac,
+        fouling=max_foul,
+        t_amb_c=step.t_amb_c,
+        load_frac=max_load,
+        r_cond_delta_c_kw=cal.r_cond_delta_c_kw,
+    )
+    if (
+        not ss_fast.converged
+        or ss_fast.thermal_runaway_flag
+        or ss_fast.boiling_limit_flag
+        or ss_fast.chiller_capacity_derated
+        or (ss_fast.t_j_c + ucb_buf_c) > rack_spec.t_j_limit_c
+        or (ss_fast.t_hbm_c + ucb_buf_c) > rack_spec.t_hbm_limit_c
+    ):
+        return None
+
     eff_manifold = ManifoldSpec(
         n_racks=manifold.n_racks,
         topology=manifold.topology,
@@ -137,8 +160,28 @@ def _evaluate_candidate(
     if any_bad:
         return None
 
-    peak_tj_ucb = mf.peak_steady_t_j_c + ucb_buf_c
-    peak_th_ucb = mf.peak_steady_t_hbm_c + ucb_buf_c
+    worst_i = mf.worst_rack_index
+    worst_foul = (
+        manifold.branch_fouling_factors[worst_i]
+        if worst_i < len(manifold.branch_fouling_factors)
+        else cal.fouling_est
+    )
+    worst_load = scaled_loads[worst_i] if worst_i < len(scaled_loads) else eff_load
+    fold_m = compute_fold_stability(
+        rack_spec,
+        t_sup_c=t_sup_c,
+        flow_frac=mf.min_flow_frac,
+        fouling=worst_foul,
+        t_amb_c=step.t_amb_c,
+        load_frac=worst_load,
+        r_cond_delta_c_kw=cal.r_cond_delta_c_kw,
+    )
+    if not fold_m.converged:
+        return None
+
+    ucb_fold_buf = ucb_buf_c * fold_m.amplified_ucb_scale
+    peak_tj_ucb = mf.peak_steady_t_j_c + ucb_fold_buf
+    peak_th_ucb = mf.peak_steady_t_hbm_c + ucb_fold_buf
     n1_ok = mf.worst_rack_n1_transient.survived and (mf.worst_rack_n1_transient.min_margin_c >= pump_trip_margin_c)
     steady_ok = (peak_tj_ucb <= rack_spec.t_j_limit_c) and (peak_th_ucb <= rack_spec.t_hbm_limit_c)
     if not (steady_ok and n1_ok):
@@ -146,12 +189,6 @@ def _evaluate_candidate(
 
     burst_safe = True
     if step.burst_peak_frac is not None and step.burst_peak_frac > eff_load:
-        worst_i = mf.worst_rack_index
-        worst_foul = (
-            manifold.branch_fouling_factors[worst_i]
-            if worst_i < len(manifold.branch_fouling_factors)
-            else cal.fouling_est
-        )
         burst_res = simulate_ai_burst(
             rack_spec,
             (BurstSegment(20.0, step.burst_peak_frac * power_cap_frac, "mpc_burst_screen"),),
@@ -160,7 +197,7 @@ def _evaluate_candidate(
             fouling=worst_foul,
             t_amb_c=step.t_amb_c,
             r_cond_delta_c_kw=cal.r_cond_delta_c_kw,
-            ucb_margin_c=ucb_buf_c,
+            ucb_margin_c=ucb_fold_buf,
             dt_s=0.5,
             initial_load_frac=eff_load,
             compute_safe_cap=False,
@@ -206,6 +243,7 @@ def _evaluate_candidate(
         compute_value_usd=round(comp_val, 3),
         net_value_usd=round(net_val, 3),
         reason="feasible_ucb95_and_n1_certified",
+        fold_margin_pct=round(fold_m.fold_margin_pct, 2),
     )
     return True, dec, mf
 
@@ -221,6 +259,7 @@ def optimize_pod_mpc(
     pump_trip_margin_c: float = 3.0,
     actuation_penalty_usd_per_c2: float = 0.45,
     compute_value_usd_per_it_kwh: float = 1.25,
+    buffer_tank_kwh_per_c: float = 8.0,
     refusal: RefusalDecision | None = None,
     authority_mode: str = "READ_ONLY_ADVISORY",
 ) -> PodMPCPlan:
@@ -377,6 +416,9 @@ def optimize_pod_mpc(
             parent[0][j] = -1
 
     for t in range(1, h_len):
+        # Exact forward Bellman DP step with coupled thermal buffer-tank electrical carryover
+        tou_t = horizon[t].tou_usd_kwh
+        eff_cop_t = max(2.8, min(10.0, 4.2 + 0.22 * (26.0 - horizon[t].t_amb_c)))
         for j, (cur_dec, _) in enumerate(step_states[t]):
             best_val = -float("inf")
             best_i = -1
@@ -384,7 +426,13 @@ def optimize_pod_mpc(
                 prev_dec = step_states[t - 1][i][0]
                 slew = abs(cur_dec.t_sup_c - prev_dec.t_sup_c)
                 if slew <= max_slew_c + 1e-6:
-                    cand_score = prev_val + cur_dec.net_value_usd - actuation_penalty_usd_per_c2 * (slew ** 2)
+                    # dT < 0 charges cold buffer tank now (+electricity kWh), dT > 0 discharges stored cold buffer (-kWh)
+                    dt_loop = cur_dec.t_sup_c - prev_dec.t_sup_c
+                    tank_elec_delta_usd = -(buffer_tank_kwh_per_c * dt_loop / eff_cop_t) * tou_t
+                    # Avoid forcing artificial cooling spend below zero instantaneous chiller floor
+                    eff_cool_step = max(0.0, cur_dec.cooling_cost_usd + tank_elec_delta_usd)
+                    actual_tank_delta = eff_cool_step - cur_dec.cooling_cost_usd
+                    cand_score = prev_val + cur_dec.net_value_usd - actual_tank_delta - actuation_penalty_usd_per_c2 * (slew ** 2)
                     if cand_score > best_val:
                         best_val = cand_score
                         best_i = i
@@ -415,7 +463,44 @@ def optimize_pod_mpc(
         chosen_indices[t] = cur_idx
         cur_idx = parent[t][cur_idx]
 
-    decisions = tuple(step_states[t][chosen_indices[t]][0] for t in range(h_len))
+    raw_decisions = [step_states[t][chosen_indices[t]][0] for t in range(h_len)]
+    adj_decisions: list[PodMPCStepDecision] = []
+    for t, d in enumerate(raw_decisions):
+        if t > 0 and buffer_tank_kwh_per_c > 0.0 and d.status != "FAIL_CLOSED_BMS_HANDOFF":
+            dt_loop = d.t_sup_c - raw_decisions[t - 1].t_sup_c
+            eff_cop_t = max(2.8, min(10.0, 4.2 + 0.22 * (26.0 - horizon[t].t_amb_c)))
+            raw_tank_delta = -(buffer_tank_kwh_per_c * dt_loop / eff_cop_t) * horizon[t].tou_usd_kwh
+            new_cool_cost = max(0.0, d.cooling_cost_usd + raw_tank_delta)
+            delta_cost = new_cool_cost - d.cooling_cost_usd
+            adj_decisions.append(
+                PodMPCStepDecision(
+                    step_index=d.step_index,
+                    status=d.status,
+                    t_sup_c=d.t_sup_c,
+                    total_flow_frac=d.total_flow_frac,
+                    applied_load_frac=d.applied_load_frac,
+                    power_cap_frac=d.power_cap_frac,
+                    dew_point_c=d.dew_point_c,
+                    maldistribution_ratio=d.maldistribution_ratio,
+                    worst_rack_index=d.worst_rack_index,
+                    worst_rack_flow_frac=d.worst_rack_flow_frac,
+                    peak_t_j_ucb95_c=d.peak_t_j_ucb95_c,
+                    peak_t_hbm_ucb95_c=d.peak_t_hbm_ucb95_c,
+                    n1_worst_rack_min_margin_c=d.n1_worst_rack_min_margin_c,
+                    burst_safe=d.burst_safe,
+                    pod_it_kw=d.pod_it_kw,
+                    pod_cooling_kw=d.pod_cooling_kw,
+                    pod_pue=d.pod_pue,
+                    cooling_cost_usd=round(new_cool_cost, 3),
+                    compute_value_usd=d.compute_value_usd,
+                    net_value_usd=round(d.net_value_usd - delta_cost, 3),
+                    reason=d.reason,
+                    fold_margin_pct=d.fold_margin_pct,
+                )
+            )
+        else:
+            adj_decisions.append(d)
+    decisions = tuple(adj_decisions)
     first_mf = step_states[0][chosen_indices[0]][1]
 
     # Emit Slurm / K8s per-rack thermal headroom for step 0

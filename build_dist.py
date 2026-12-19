@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 PKG = "periastra_coolops"
 DIST_NAME = "periastra_coolops"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 DIST_DIR = ROOT / "dist"
 
 

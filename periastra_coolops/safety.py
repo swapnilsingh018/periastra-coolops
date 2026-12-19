@@ -20,7 +20,7 @@ from typing import Any, Mapping, Sequence
 
 from .calibration import CalibratedState, predict_calibrated
 from .diagnostics import DiagnosisReport, diagnose_rack
-from .physics import RackModelSpec, simulate_pump_trip_transient
+from .physics import RackModelSpec, compute_fold_stability, simulate_pump_trip_transient
 from .psychrometrics import dew_point_c, min_safe_supply_temp_c
 
 
@@ -240,17 +240,30 @@ def cbf_safety_filter(
             recovery_mode="no_recovery",
             margin_req_c=pump_trip_margin_c,
         )
-        # Apply conformal UCB95 + positive calibrated bias + transient low-flow extrapolation buffer (Rule 2)
-        ucb_buf = 1.35 * max(cal.q95_t_j_c, cal.q95_t_hbm_c) + max(0.0, cal.bias_t_j_c, cal.bias_t_hbm_c) + 1.6
+        # Apply fold-conditioned conformal UCB95 + positive calibrated bias + low-flow extrapolation buffer (Rule 2)
+        fold_m = compute_fold_stability(
+            spec,
+            t_sup_c=t_sup,
+            flow_frac=flow_frac,
+            fouling=cal.fouling_est,
+            t_amb_c=t_amb_c,
+            load_frac=load_frac,
+            r_cond_delta_c_kw=cal.r_cond_delta_c_kw,
+        )
+        fold_scale = fold_m.amplified_ucb_scale
+        tj_ucb_fold = pred.t_j_mean_c + cal.q95_t_j_c * fold_scale
+        th_ucb_fold = pred.t_hbm_mean_c + cal.q95_t_hbm_c * fold_scale
+        ucb_buf = 1.35 * max(cal.q95_t_j_c, cal.q95_t_hbm_c) * fold_scale + max(0.0, cal.bias_t_j_c, cal.bias_t_hbm_c) + 1.6
         eff_trip_margin = tr.min_margin_c - ucb_buf
         safe_now = (
             pred.converged
+            and fold_m.converged
             and not pred.boiling_limit_flag
             and not pred.thermal_runaway_flag
             and not pred.chiller_capacity_derated
             and pred.dp_pred_kpa <= spec.dp_limit_kpa
-            and pred.t_j_ucb95_c <= spec.t_j_limit_c
-            and pred.t_hbm_ucb95_c <= spec.t_hbm_limit_c
+            and max(pred.t_j_ucb95_c, tj_ucb_fold) <= spec.t_j_limit_c
+            and max(pred.t_hbm_ucb95_c, th_ucb_fold) <= spec.t_hbm_limit_c
             and (t_sup - t_dew) >= dew_margin_c - 1e-9
             and (not tr.boiling_limit_flag)
             and (not tr.thermal_runaway_flag)

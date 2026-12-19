@@ -228,7 +228,7 @@ class ShadowModeDaemon:
     def status_summary(self) -> dict[str, Any]:
         chain_ok, n_events = self.ledger.verify_chain()
         return {
-            "version": "1.0.0",
+            "version": "1.1.0",
             "site_id": self.site_id,
             "rack_id": self.spec.rack_id,
             "physical_facility_validated": False,

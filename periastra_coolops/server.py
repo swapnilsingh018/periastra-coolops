@@ -21,6 +21,7 @@ from .calibration import CalibratedState, calibrate_rack_from_telemetry
 from .collectors import render_prometheus_metrics
 from .diagnostics import diagnose_rack
 from .manifold import ManifoldSpec
+from .mgx_cad_twin import solve_mgx_rack_3d_digital_twin
 from .optimizer import compute_scheduler_headroom, optimize_single_hour, serialize_headroom
 from .physics import RackModelSpec
 from .pod_mpc import PodHorizonStep, optimize_pod_mpc
@@ -28,7 +29,7 @@ from .safety import evaluate_refusal_gate
 from .transient_burst import BurstSegment, simulate_ai_burst
 from .validation import IngestionReport, TelemetryValidationError, validate_live_sample
 
-COOLOPS_API_VERSION = "1.0.0"
+COOLOPS_API_VERSION = "1.1.0"
 
 
 def _default_calibrated_state(spec: RackModelSpec) -> CalibratedState:
@@ -153,6 +154,7 @@ class CoolOpsAPIApp:
             "/v1/headroom",
             "/v1/pod/optimize",
             "/v1/burst/simulate",
+            "/v1/mgx/twin",
         )
         if method != "POST" or path not in allowed_posts:
             return 404, {"error": "not_found"}
@@ -375,6 +377,38 @@ class CoolOpsAPIApp:
                     "first_law_rel_err": res.first_law_rel_err,
                     "recommended_power_cap_kw": res.recommended_power_cap_kw,
                 }
+
+            if path == "/v1/mgx/twin":
+                t_sup = self._require_finite_float(body, "t_sup_c", 10.0, 45.0) if "t_sup_c" in body else 24.0
+                flow_f = self._require_finite_float(body, "flow_frac", 0.3, 2.0) if "flow_frac" in body else 1.0
+                t_amb = self._require_finite_float(body, "t_amb_c", -35.0, 55.0) if "t_amb_c" in body else 28.0
+                lf = self._require_finite_float(body, "load_frac", 0.1, 1.5) if "load_frac" in body else 1.0
+                fluid = str(body.get("fluid", "pg25"))
+                if fluid not in ("pg25", "water"):
+                    return 400, {"error": "invalid_fluid", "detail": "fluid must be 'pg25' or 'water'"}
+                topo = str(body.get("topology", "z_type"))
+                if topo not in ("u_type", "z_type"):
+                    return 400, {"error": "invalid_topology", "detail": "topology must be 'u_type' or 'z_type'"}
+                drop_foul = body.get("drop_foulings")
+                if drop_foul is not None and (not isinstance(drop_foul, list) or len(drop_foul) > 8):
+                    return 400, {"error": "invalid_drop_foulings"}
+                twin = solve_mgx_rack_3d_digital_twin(
+                    t_sup_c=t_sup,
+                    rack_flow_frac=flow_f,
+                    t_amb_c=t_amb,
+                    load_frac=lf,
+                    fluid=fluid,  # type: ignore[arg-type]
+                    worst_tray_drop_foulings=drop_foul,
+                    topology=topo,  # type: ignore[arg-type]
+                )
+                self._bump_route(
+                    "/v1/mgx/twin",
+                    {
+                        "coolops_mgx_peak_t_j_c": twin.peak_t_j_c,
+                        "coolops_mgx_maldistribution_ratio": twin.rack_maldistribution_ratio,
+                    },
+                )
+                return 200, asdict(twin)
 
             return 404, {"error": "not_found"}
 

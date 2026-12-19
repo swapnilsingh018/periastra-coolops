@@ -73,6 +73,84 @@ def _header_segment_resistance_kpa_per_lpm2(
     return coeff_pa_per_lpm2 / 1000.0
 
 
+def _solve_kirchhoff_flows(
+    manifold: ManifoldSpec,
+    q_tot_lpm: float,
+    r_h: float,
+    r_b: list[float],
+    q_init: list[float] | None = None,
+) -> tuple[list[float], float, float]:
+    """Solve coupled Darcy-Kirchhoff header + branch network via O(m) prefix sums + warm-start bisection."""
+    m = len(r_b)
+    q = list(q_init) if (q_init is not None and len(q_init) == m) else [q_tot_lpm / m for _ in range(m)]
+    s_init = sum(q)
+    if s_init > 0.0:
+        scale0 = q_tot_lpm / s_init
+        q = [qi * scale0 for qi in q]
+    dp_hdr = r_b[0] * (q[0] ** 2)
+    is_u = manifold.topology == "u_type"
+
+    for _outer in range(80):
+        # O(m) cumulative upstream/downstream flows for supply and return headers
+        sup_cum_q = [0.0] * m  # sum(q[k+1:])
+        acc = 0.0
+        for k in range(m - 2, -1, -1):
+            acc += q[k + 1]
+            sup_cum_q[k] = acc
+
+        pref_q = [0.0] * m  # sum(q[:k+1])
+        acc = 0.0
+        for k in range(m):
+            acc += q[k]
+            pref_q[k] = acc
+
+        path_hdr_drop = [0.0] * m
+        sup_running = 0.0
+        if is_u:
+            ret_running = 0.0
+            for i in range(m):
+                path_hdr_drop[i] = sup_running + ret_running
+                if i < m - 1:
+                    seg_drop = r_h * (sup_cum_q[i] ** 2)
+                    sup_running += seg_drop
+                    ret_running += seg_drop
+        else:
+            ret_drop = [r_h * (pref_q[k] ** 2) for k in range(m - 1)]
+            ret_suffix = [0.0] * m
+            acc_ret = 0.0
+            for i in range(m - 2, -1, -1):
+                acc_ret += ret_drop[i]
+                ret_suffix[i] = acc_ret
+            for i in range(m):
+                path_hdr_drop[i] = sup_running + ret_suffix[i]
+                if i < m - 1:
+                    sup_running += r_h * (sup_cum_q[i] ** 2)
+
+        lo = max(path_hdr_drop) + 1e-12
+        hi = lo + max(r_b) * (q_tot_lpm ** 2) + 10.0
+        while sum(math.sqrt(max(0.0, hi - path_hdr_drop[i]) / r_b[i]) for i in range(m)) < q_tot_lpm:
+            hi *= 2.0
+
+        for _ in range(52):
+            mid = 0.5 * (lo + hi)
+            q_sum = sum(math.sqrt(max(0.0, mid - path_hdr_drop[i]) / r_b[i]) for i in range(m))
+            if q_sum < q_tot_lpm:
+                lo = mid
+            else:
+                hi = mid
+        dp_hdr = 0.5 * (lo + hi)
+        q_new = [math.sqrt(max(0.0, dp_hdr - path_hdr_drop[i]) / r_b[i]) for i in range(m)]
+        max_diff = max(abs(q_new[i] - q[i]) for i in range(m)) / max(1e-12, q_tot_lpm / m)
+        q = [0.65 * q_new[i] + 0.35 * q[i] for i in range(m)]
+        if max_diff < 1e-11:
+            s_q = sum(q)
+            q = [qi * (q_tot_lpm / s_q) for qi in q]
+            break
+
+    kirchhoff_err = abs(sum(q) - q_tot_lpm) / max(1e-12, q_tot_lpm)
+    return q, dp_hdr, kirchhoff_err
+
+
 def solve_multirack_manifold(
     rack_spec: RackModelSpec,
     manifold: ManifoldSpec,
@@ -83,7 +161,7 @@ def solve_multirack_manifold(
     n1_degraded_flow_ratio: float = 0.667,
     n1_recovery_mode: Literal["no_recovery", "standby_switchover"] = "no_recovery",
 ) -> ManifoldResult:
-    """Solve coupled multi-rack header flow distribution, steady-state CHT, and N+1 pump trip."""
+    """Solve coupled multi-rack header flow distribution, steady-state CHT, and Kirchhoff N+1 pump trip."""
     m = int(manifold.n_racks)
     if m < 2:
         raise ValueError("n_racks must be >= 2 for multi-rack manifold analysis")
@@ -107,56 +185,7 @@ def solve_multirack_manifold(
     r_b_nom = rack_spec.nom_dp_kpa / (rack_spec.nom_flow_lpm ** 2)
     r_b = [r_b_nom * (1.0 + 1.35 * max(0.0, f_i)) for f_i in foulings]
 
-    # Solve coupled Kirchhoff + header loop balance via damped fixed-point with exact bisection on dP_hdr
-    q = [q_tot_lpm / m for _ in range(m)]
-    dp_hdr = r_b_nom * (q[0] ** 2)
-
-    for _outer in range(80):
-        # Compute supply and return header segment drops for current flow distribution
-        sup_drop = [0.0] * (m - 1)
-        ret_drop = [0.0] * (m - 1)
-        for k in range(m - 1):
-            q_sup_k = sum(q[k + 1 :])
-            sup_drop[k] = r_h * (q_sup_k ** 2)
-            if manifold.topology == "u_type":
-                q_ret_k = sum(q[k + 1 :])
-            else:
-                q_ret_k = sum(q[: k + 1])
-            ret_drop[k] = r_h * (q_ret_k ** 2)
-
-        path_hdr_drop = [0.0] * m
-        for i in range(m):
-            sup_cum = sum(sup_drop[:i])
-            if manifold.topology == "u_type":
-                ret_cum = sum(ret_drop[:i])
-            else:
-                ret_cum = sum(ret_drop[i:])
-            path_hdr_drop[i] = sup_cum + ret_cum
-
-        # Bisection on common manifold head dp_hdr so sum_i sqrt(max(0, dp_hdr - path_hdr_drop[i]) / r_b[i]) == q_tot_lpm
-        lo = max(path_hdr_drop) + 1e-12
-        hi = lo + max(r_b) * (q_tot_lpm ** 2) + 10.0
-        while sum(math.sqrt(max(0.0, hi - path_hdr_drop[i]) / r_b[i]) for i in range(m)) < q_tot_lpm:
-            hi *= 2.0
-
-        for _ in range(70):
-            mid = 0.5 * (lo + hi)
-            q_sum = sum(math.sqrt(max(0.0, mid - path_hdr_drop[i]) / r_b[i]) for i in range(m))
-            if q_sum < q_tot_lpm:
-                lo = mid
-            else:
-                hi = mid
-        dp_hdr = 0.5 * (lo + hi)
-        q_new = [math.sqrt(max(0.0, dp_hdr - path_hdr_drop[i]) / r_b[i]) for i in range(m)]
-        max_diff = max(abs(q_new[i] - q[i]) for i in range(m)) / max(1e-12, q_tot_lpm / m)
-        q = [0.65 * q_new[i] + 0.35 * q[i] for i in range(m)]
-        if max_diff < 1e-12:
-            # Final exact rescaling to machine precision on mass conservation
-            s_q = sum(q)
-            q = [qi * (q_tot_lpm / s_q) for qi in q]
-            break
-
-    kirchhoff_err = abs(sum(q) - q_tot_lpm) / max(1e-12, q_tot_lpm)
+    q, dp_hdr, kirchhoff_err = _solve_kirchhoff_flows(manifold, q_tot_lpm, r_h, r_b)
     flow_fracs = [qi / rack_spec.nom_flow_lpm for qi in q]
     maldist = max(q) / max(1e-12, min(q))
     worst_idx = min(range(m), key=lambda i: flow_fracs[i])
@@ -189,7 +218,11 @@ def solve_multirack_manifold(
     q_carried = mcp_sum * (t_ret_mix - t_sup_c)
     first_law_err = abs(q_carried - q_heat_sum) / max(1e-12, q_heat_sum)
 
-    # Worst-starved rack N+1 CDU pump-trip transient
+    # Worst-starved rack N+1 CDU pump-trip transient via true post-trip Kirchhoff header re-solve
+    # Low-flow transition increases laminar/transition friction losses on smaller/starved branches
+    r_b_n1 = [r_b[i] * (1.0 + 0.08 * (1.0 - min(1.0, flow_fracs[i]))) for i in range(m)]
+    q_post, _, _ = _solve_kirchhoff_flows(manifold, q_tot_lpm * n1_degraded_flow_ratio, r_h, r_b_n1, q_init=q)
+    post_trip_ratio = (q_post[worst_idx] / rack_spec.nom_flow_lpm) / max(1e-12, flow_fracs[worst_idx])
     worst_n1 = simulate_pump_trip_transient(
         rack_spec,
         t_sup_c=t_sup_c,
@@ -197,7 +230,7 @@ def solve_multirack_manifold(
         fouling=foulings[worst_idx],
         t_amb_c=t_amb_c,
         load_frac=loads[worst_idx],
-        degraded_flow_ratio=n1_degraded_flow_ratio,
+        degraded_flow_ratio=post_trip_ratio,
         recovery_mode=n1_recovery_mode,
     )
 

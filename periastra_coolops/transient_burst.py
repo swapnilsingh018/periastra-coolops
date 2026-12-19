@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import math
 from typing import Sequence
 
-from .physics import RackModelSpec, coolant_properties, solve_rack_steady_state
+from .physics import RackModelSpec, _lateral_conductance_kw_c, coolant_properties, solve_rack_steady_state
 
 
 @dataclass(frozen=True)
@@ -170,7 +170,7 @@ def simulate_ai_burst(
             trace=(),
         )
 
-    props = coolant_properties(spec.fluid, t_sup_c + 8.0, spec.loop_pressure_bar_abs)
+    props = coolant_properties(spec.fluid, t_sup_c + 6.0, spec.loop_pressure_bar_abs)
     flow_m3_s = (spec.nom_flow_lpm * flow_frac) / 60000.0
     mcp = (props.rho_kg_m3 * flow_m3_s * props.cp_j_kgk) / 1000.0
     ua_eff = spec.ua_clean_kw_c * (flow_frac ** 0.52) * max(0.12, 1.0 - 0.82 * fouling)
@@ -183,6 +183,8 @@ def simulate_ai_burst(
     t_c = 0.5 * (t_sup_c + ss0.t_out_c)
     t_j0, t_h0, t_c0 = t_j, t_hbm, t_c
 
+    g_lat = _lateral_conductance_kw_c(spec)
+
     def _rates(load_f: float, tj: float, th: float, tc: float) -> tuple[float, float, float, float, float, float]:
         p_dyn = spec.p_dyn_nom_kw * load_f
         p_leak0 = spec.p_leak_base_kw * (0.35 + 0.65 * load_f)
@@ -190,16 +192,16 @@ def simulate_ai_burst(
         q_leak = p_leak0 * math.exp(max(-20.0, min(12.0, spec.gamma_leak_per_c * (tj - spec.t_ref_leak_c))))
         q_ref = p_ref0 * (2.0 ** max(-10.0, min(10.0, (th - 65.0) / 10.0)))
         q_tot = p_dyn + q_leak + q_ref
+        q_lat = (tj - th) * g_lat
 
         q_j_out = (tj - tc) / r_j_to_c
         q_h_out = (th - tc) / r_h_to_c
         q_cool_adv = 2.0 * mcp * (tc - t_sup_c)
-        # Note: each thermal node receives q_tot independently in this lumped 3-node model
-        # Track conserved energy across total injected nodal heat (2*q_tot - q_j_out - q_h_out + ...)
-        dtj = (q_tot - q_j_out) / spec.c_th_silicon_kj_c
-        dth = (q_tot - q_h_out) / spec.c_th_hbm_kj_c
-        dtc = ((q_j_out + q_h_out) - q_cool_adv) / spec.c_th_coolant_kj_c
-        return dtj, dth, dtc, 2.0 * q_tot, q_cool_adv, q_tot
+        # Consistent 3-node energy coupling + CoWoS lateral interposer cross-talk
+        dtj = (q_tot - q_j_out - q_lat) / spec.c_th_silicon_kj_c
+        dth = (q_tot - q_h_out + q_lat) / spec.c_th_hbm_kj_c
+        dtc = (0.5 * (q_j_out + q_h_out) - q_cool_adv) / spec.c_th_coolant_kj_c
+        return dtj, dth, dtc, q_tot, q_cool_adv, q_tot
 
     total_dur = sum(s.duration_s for s in segments)
     n_steps = max(1, int(math.ceil(total_dur / dt_s)))
@@ -265,8 +267,8 @@ def simulate_ai_burst(
             trace.append((round(t_now + h, 4), lf_now, t_j, t_hbm, t_c))
 
     e_delta_kj = (
-        spec.c_th_silicon_kj_c * (t_j - t_j0)
-        + spec.c_th_hbm_kj_c * (t_hbm - t_h0)
+        0.5 * spec.c_th_silicon_kj_c * (t_j - t_j0)
+        + 0.5 * spec.c_th_hbm_kj_c * (t_hbm - t_h0)
         + spec.c_th_coolant_kj_c * (t_c - t_c0)
     )
     first_law_err = abs(q_gen_kj - (q_rem_kj + e_delta_kj)) / max(1.0, q_gen_kj)
