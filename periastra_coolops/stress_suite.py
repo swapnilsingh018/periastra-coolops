@@ -345,7 +345,7 @@ def run_all_computational_gates() -> dict[str, Any]:
     cov = run_conformal_coverage_check()
     all_ok = all(g["passed"] for g in (faults, mc200, slew_dew, lit, cov))
     return {
-        "version": "1.1.0",
+        "version": "1.2.0",
         "physical_facility_validated": False,
         "all_computational_gates_passed": all_ok,
         "stage1_fault_battery": faults,

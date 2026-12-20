@@ -1,4 +1,4 @@
-"""CLI entrypoint for Periastra CoolOps v1.1.0."""
+"""CLI entrypoint for Periastra CoolOps v1.2.0."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def _default_cal(spec: RackModelSpec) -> CalibratedState:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="periastra-coolops", description="Periastra CoolOps v1.1.0 CLI")
+    parser = argparse.ArgumentParser(prog="periastra-coolops", description="Periastra CoolOps v1.2.0 CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("stage1-gate", help="Run consolidated computational Stage 1 & Stage 2 stress suite")
     sub.add_parser("provenance", help="Print hardware & physical constant provenance registry")
@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(rep, indent=2))
         return 0 if rep["all_computational_gates_passed"] else 1
     if args.cmd == "provenance":
-        print(json.dumps({"version": "1.1.0", "physical_facility_validated": False, "constants": provenance_export()}, indent=2))
+        print(json.dumps({"version": "1.2.0", "physical_facility_validated": False, "constants": provenance_export()}, indent=2))
         return 0
     if args.cmd == "openfoam-manifest":
         print(json.dumps(generate_lhs_30_manifest(), indent=2))
@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         ]
         plan = optimize_pod_mpc(spec, mf, cal, horizon, prev_t_sup_c=23.0)
         print(json.dumps({
-            "version": "1.1.0",
+            "version": "1.2.0",
             "physical_facility_validated": False,
             "authority_mode": plan.authority_mode,
             "topology": plan.topology,
@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
                     rec = daemon.process_sample(sample)
                     records.append(asdict(rec))
                 metrics = render_prometheus_metrics(
-                    version="1.1.0",
+                    version="1.2.0",
                     authority_mode=daemon.authority_mode,
                     physical_facility_validated=False,
                     request_counts={"sil_modbus_polls": args.polls},

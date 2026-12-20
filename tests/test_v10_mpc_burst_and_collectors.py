@@ -41,7 +41,7 @@ from periastra_coolops.shadow_runtime import ShadowModeDaemon
 
 class TestV10BurstMpcAndCollectors(unittest.TestCase):
     def test_version_and_honesty_invariants(self) -> None:
-        self.assertEqual(__version__, "1.1.0")
+        self.assertEqual(__version__, "1.2.0")
         self.assertIs(PHYSICAL_FACILITY_VALIDATED, False)
         self.assertEqual(DEFAULT_AUTHORITY_MODE, "READ_ONLY_ADVISORY")
 
@@ -213,14 +213,14 @@ class TestV10BurstMpcAndCollectors(unittest.TestCase):
 
         code_hz, body_hz = app.dispatch("GET", "/healthz", {})
         self.assertEqual(code_hz, 200)
-        self.assertEqual(body_hz["version"], "1.1.0")
+        self.assertEqual(body_hz["version"], "1.2.0")
         self.assertIs(body_hz["physical_facility_validated"], False)
 
         # /metrics requires Bearer auth (401 without)
         self.assertEqual(app.dispatch("GET", "/metrics", {})[0], 401)
         code_m, body_m = app.dispatch("GET", "/metrics", hdrs)
         self.assertEqual(code_m, 200)
-        self.assertIn('coolops_info{version="1.1.0"', body_m["metrics_text"])
+        self.assertIn('coolops_info{version="1.2.0"', body_m["metrics_text"])
 
         # /v1/pod/optimize validation + happy path
         self.assertEqual(app.dispatch("POST", "/v1/pod/optimize", {}, b"{}")[0], 401)
@@ -278,7 +278,7 @@ class TestV10BurstMpcAndCollectors(unittest.TestCase):
     def test_v10_fuzz_prometheus_injection_and_finite_guards(self) -> None:
         # Prometheus label escaping & metric name enforcement
         esc = render_prometheus_metrics(
-            version="1.1.0",
+            version="1.2.0",
             authority_mode="READ_ONLY_ADVISORY",
             physical_facility_validated=False,
             request_counts={'/v1/bad"route\ninject': 3},
@@ -287,7 +287,7 @@ class TestV10BurstMpcAndCollectors(unittest.TestCase):
         self.assertIn('route="/v1/bad\\"route\\ninject"', esc)
         with self.assertRaises(ValueError):
             render_prometheus_metrics(
-                version="1.1.0",
+                version="1.2.0",
                 authority_mode="READ_ONLY_ADVISORY",
                 physical_facility_validated=False,
                 request_counts={},

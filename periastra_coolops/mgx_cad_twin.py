@@ -112,6 +112,11 @@ class MGXRackDigitalTwinResult:
 def mgx_vr_nvl144_rack_spec(
     fluid: FluidType = "pg25",
     r_interposer_cw: float = 0.28,
+    adaptive_fluid_cht: bool = True,
+    plenum_skew: float = 0.0,
+    die_skew: float = 0.0,
+    hbm_share_frac: float = 0.14,
+    tim_void_frac: float = 0.0,
 ) -> RackModelSpec:
     """Return a RackModelSpec calibrated to an 18-tray NVIDIA MGX V1.2 / VR_NVL144 fanless liquid rack."""
     return RackModelSpec(
@@ -138,6 +143,11 @@ def mgx_vr_nvl144_rack_spec(
         chiller_derate_slope_per_c=0.022,
         fluid=fluid,
         r_interposer_cw=r_interposer_cw,
+        adaptive_fluid_cht=adaptive_fluid_cht,
+        plenum_skew=plenum_skew,
+        die_skew=die_skew,
+        hbm_share_frac=hbm_share_frac,
+        tim_void_frac=tim_void_frac,
     )
 
 
@@ -277,23 +287,26 @@ def solve_mgx_rack_3d_digital_twin(
     tray_foulings: Sequence[float] | None = None,
     worst_tray_drop_foulings: Sequence[float] | None = None,
     topology: Literal["u_type", "z_type"] = "z_type",
+    tim_void_frac: float = 0.0,
+    die_skew: float = 0.0,
+    hbm_share_frac: float = 0.14,
 ) -> MGXRackDigitalTwinResult:
     """Couple 18-tray MGX V1.2 rack header flow, internal 8-drop tray CHT, and CoWoS-L steady state."""
     n_trays = int(MGX_CAD_PROVENANCE["compute_trays_per_rack"])
-    spec = mgx_vr_nvl144_rack_spec(fluid=fluid)
+    base_spec = mgx_vr_nvl144_rack_spec(fluid=fluid)
     foul_trays = [
         float(tray_foulings[i]) if (tray_foulings is not None and i < len(tray_foulings)) else 0.04
         for i in range(n_trays)
     ]
 
-    props = coolant_properties(fluid, t_sup_c + 6.0, spec.loop_pressure_bar_abs)
-    q_tot_lpm = spec.nom_flow_lpm * rack_flow_frac
+    props = coolant_properties(fluid, t_sup_c + 6.0, base_spec.loop_pressure_bar_abs)
+    q_tot_lpm = base_spec.nom_flow_lpm * rack_flow_frac
     # Vertical rack DN40 Z/U manifold between 18 trays (1.0 OU = 44.45 mm pitch, ID = 40.9 mm)
     d_hdr_m = 0.0409
     a_hdr_m2 = 0.25 * math.pi * d_hdr_m * d_hdr_m
     r_hdr_seg = (0.020 * (0.04445 / d_hdr_m) + 0.14) * 0.5 * props.rho_kg_m3 / ((a_hdr_m2 * 60000.0) ** 2) / 1000.0
 
-    q_tray_nom = spec.nom_flow_lpm / n_trays
+    q_tray_nom = base_spec.nom_flow_lpm / n_trays
     r_tray_base = 110.0 / (q_tray_nom ** 2)
     r_trays = [r_tray_base * (1.0 + 1.45 * max(0.0, foul_trays[i])) for i in range(n_trays)]
 
@@ -301,6 +314,15 @@ def solve_mgx_rack_3d_digital_twin(
     q_trays, _, _ = _solve_kirchhoff_flows(mf_rack, q_tot_lpm, r_hdr_seg, r_trays)
     worst_tray = min(range(n_trays), key=lambda idx: q_trays[idx])
     maldist = max(q_trays) / max(1e-9, min(q_trays))
+
+    spec = mgx_vr_nvl144_rack_spec(
+        fluid=fluid,
+        adaptive_fluid_cht=True,
+        plenum_skew=max(0.0, maldist - 1.0),
+        die_skew=die_skew,
+        hbm_share_frac=hbm_share_frac,
+        tim_void_frac=tim_void_frac,
+    )
 
     # Couple whole-rack electro-thermal CoWoS-L physics at worst-fed tray effective flow
     worst_flow_eff = (q_trays[worst_tray] / q_tray_nom)

@@ -1,4 +1,4 @@
-"""Periastra CoolOps v1.1.0 — CAD-Grounded MGX V1.2 Twin, CoWoS Coupling, Kirchhoff N+1, Fold CBF, Pod MPC & Live Collectors.
+"""Periastra CoolOps v1.2.0 — 3D FVM-CHT Reverse-Engineered Physics, MGX V1.2 Twin, CoWoS Coupling, Fold CBF, Pod MPC & Live Collectors.
 
 Pre-hardware, zero-dependency liquid-cooling thermal twin, strict telemetry
 validator, read-only Modbus-TCP & Redfish wire collectors, multi-channel fault
@@ -15,7 +15,7 @@ Honesty invariants (Non-Negotiable Guidelines #1–#19):
 
 from __future__ import annotations
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 PHYSICAL_FACILITY_VALIDATED: bool = False
 DEFAULT_AUTHORITY_MODE: str = "READ_ONLY_ADVISORY"
 
@@ -41,12 +41,14 @@ from .physics import (
     FluidType,
     FoldStabilityMetrics,
     MicrochannelGeometry,
+    Module3DReducedResult,
     RackModelSpec,
     SteadyStateResult,
     TransientResult,
     compute_fold_stability,
     coolant_properties,
     microchannel_cht_solve,
+    predict_module_3d_reduced,
     simulate_pump_trip_transient,
     solve_rack_steady_state,
 )
@@ -112,11 +114,13 @@ __all__ = [
     "CoolantProps",
     "FluidType",
     "MicrochannelGeometry",
+    "Module3DReducedResult",
     "RackModelSpec",
     "SteadyStateResult",
     "TransientResult",
     "coolant_properties",
     "microchannel_cht_solve",
+    "predict_module_3d_reduced",
     "simulate_pump_trip_transient",
     "solve_rack_steady_state",
     "IngestionReport",

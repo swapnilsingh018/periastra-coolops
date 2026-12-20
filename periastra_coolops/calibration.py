@@ -16,7 +16,7 @@ import math
 import statistics
 from typing import Any, Mapping, Sequence
 
-from .physics import RackModelSpec, solve_rack_steady_state
+from .physics import RackModelSpec, _effective_dp_kpa, coolant_properties, solve_rack_steady_state
 from .validation import IngestionReport, validate_calibration_dataset
 
 
@@ -36,6 +36,37 @@ class CalibratedState:
     ingestion_report: IngestionReport
     tuning_row_count: int
     conformal_row_count: int
+    heteroscedastic_scale: bool = False
+
+
+def _regime_uncertainty_scale(spec: RackModelSpec, flow_frac: float) -> float:
+    """Dimensionless conformal dispersion multiplier for low-flow / asymmetric-die / skew regimes."""
+    if not spec.adaptive_fluid_cht:
+        return 1.0
+    low_flow = max(0.0, 1.0 - flow_frac)
+    return 1.0 + 0.45 * abs(spec.die_skew) + 0.25 * low_flow + 0.35 * max(0.0, spec.plenum_skew)
+
+
+def _estimate_fouling_from_dp(spec: RackModelSpec, fit_rows: Sequence[Mapping[str, Any]]) -> float:
+    """Invert fluid-aware hydraulic resistance ratio dP / dP_clean(fluid, Re) to infer channel fouling."""
+    foul_estimates: list[float] = []
+    for r in fit_rows:
+        ff = r["flow_lpm"] / max(spec.nom_flow_lpm, 1.0)
+        if not spec.adaptive_fluid_cht:
+            denom = spec.nom_dp_kpa * (ff ** 2.0)
+            ratio = r["dp_kpa"] / max(denom, 1e-6)
+            f_est = (1.0 - 1.0 / math.sqrt(ratio)) / 0.72 if ratio > 1.0 else 0.0
+        else:
+            props = coolant_properties(spec.fluid, r["t_sup_c"] + 6.0, spec.loop_pressure_bar_abs)
+            dp_clean = _effective_dp_kpa(spec, props, ff, 0.0)
+            ratio = r["dp_kpa"] / max(dp_clean, 1e-6)
+            if ratio > 1.0:
+                blk = (ratio - 1.0) / 0.4655
+                f_est = (1.0 - 1.0 / math.sqrt(1.0 + blk)) / 0.55
+            else:
+                f_est = 0.0
+        foul_estimates.append(max(0.0, min(0.75, f_est)))
+    return float(statistics.median(foul_estimates))
 
 
 @dataclass(frozen=True)
@@ -126,13 +157,16 @@ def predict_calibrated(
     disc = cal.discrepancy_slope_c_kw * (p_it_kw - (spec.p_dyn_nom_kw + spec.p_leak_base_kw + spec.p_ref_base_kw))
     tj_m = ss.t_j_c + cal.bias_t_j_c + disc
     th_m = ss.t_hbm_c + cal.bias_t_hbm_c + disc
+    r_scale = _regime_uncertainty_scale(spec, flow_frac) if cal.heteroscedastic_scale else 1.0
+    qj = cal.q95_t_j_c * r_scale
+    qh = cal.q95_t_hbm_c * r_scale
     return ConformalPrediction(
         t_j_mean_c=tj_m,
-        t_j_low95_c=tj_m - cal.q95_t_j_c,
-        t_j_ucb95_c=tj_m + cal.q95_t_j_c,
+        t_j_low95_c=tj_m - qj,
+        t_j_ucb95_c=tj_m + qj,
         t_hbm_mean_c=th_m,
-        t_hbm_low95_c=th_m - cal.q95_t_hbm_c,
-        t_hbm_ucb95_c=th_m + cal.q95_t_hbm_c,
+        t_hbm_low95_c=th_m - qh,
+        t_hbm_ucb95_c=th_m + qh,
         t_out_pred_c=ss.t_out_c,
         dp_pred_kpa=ss.dp_kpa,
         converged=True,
@@ -167,19 +201,8 @@ def calibrate_rack_from_telemetry(
     fit_rows = valid_rows[:split]
     cal_rows = valid_rows[split:]
 
-    # 1. Estimate fouling directly from hydraulic resistance ratio dP / (dP_nom * flow_frac^2)
-    foul_estimates: list[float] = []
-    for r in fit_rows:
-        ff = r["flow_lpm"] / max(spec.nom_flow_lpm, 1.0)
-        denom = spec.nom_dp_kpa * (ff ** 2.0)
-        ratio = r["dp_kpa"] / max(denom, 1e-6)
-        # dp_ratio = 1 / (1 - 0.72 * f)^2  =>  f = (1 - 1/sqrt(dp_ratio)) / 0.72
-        if ratio > 1.0:
-            f_est = (1.0 - 1.0 / math.sqrt(ratio)) / 0.72
-        else:
-            f_est = 0.0
-        foul_estimates.append(max(0.0, min(0.75, f_est)))
-    fouling_est = float(statistics.median(foul_estimates))
+    # 1. Estimate fouling directly from hydraulic resistance ratio dP / dP_clean
+    fouling_est = _estimate_fouling_from_dp(spec, fit_rows)
 
     # 2. Estimate TIM/interface thermal resistance drift r_cond_delta via coarse bracket + local golden section
     # (prevents golden section from sliding into flat 1e9 non-convergence plateaus)
@@ -249,10 +272,11 @@ def calibrate_rack_from_telemetry(
         disc = disc_slope * (r["p_it_kw"] - nom_p)
         ej = r["t_j_c"] - (ss.t_j_c + bias_j + disc)
         eh = r["t_hbm_c"] - (ss.t_hbm_c + bias_h + disc)
+        r_scale = _regime_uncertainty_scale(spec, ff)
         signed_j.append(ej)
         signed_h.append(eh)
-        abs_err_j.append(abs(ej))
-        abs_err_h.append(abs(eh))
+        abs_err_j.append(abs(ej) / r_scale)
+        abs_err_h.append(abs(eh) / r_scale)
 
     rms_j = math.sqrt(sum(e * e for e in signed_j) / max(1, len(signed_j) - 1)) if len(signed_j) >= 2 else 0.35
     rms_h = math.sqrt(sum(e * e for e in signed_h) / max(1, len(signed_h) - 1)) if len(signed_h) >= 2 else 0.35
@@ -276,4 +300,5 @@ def calibrate_rack_from_telemetry(
         ingestion_report=report,
         tuning_row_count=len(fit_rows),
         conformal_row_count=len(cal_rows),
+        heteroscedastic_scale=spec.adaptive_fluid_cht,
     )

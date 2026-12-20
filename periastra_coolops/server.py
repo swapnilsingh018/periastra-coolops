@@ -29,7 +29,7 @@ from .safety import evaluate_refusal_gate
 from .transient_burst import BurstSegment, simulate_ai_burst
 from .validation import IngestionReport, TelemetryValidationError, validate_live_sample
 
-COOLOPS_API_VERSION = "1.1.0"
+COOLOPS_API_VERSION = "1.2.0"
 
 
 def _default_calibrated_state(spec: RackModelSpec) -> CalibratedState:

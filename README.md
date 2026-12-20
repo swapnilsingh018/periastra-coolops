@@ -1,4 +1,4 @@
-# Periastra CoolOps (`v1.1.0` — CAD-Grounded MGX V1.2 Twin, CoWoS Coupling, Fold CBF, Kirchhoff N+1 & Multi-Rack Pod MPC)
+# Periastra CoolOps (`v1.2.0` — 3D FVM-CHT Reverse-Engineered Physics, MGX V1.2 Twin, CoWoS Coupling, Fold CBF & Multi-Rack Pod MPC)
 
 [![PyPI](https://img.shields.io/pypi/v/periastra-coolops.svg)](https://pypi.org/project/periastra-coolops/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d49b54.svg)](LICENSE)
